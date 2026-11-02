@@ -9,11 +9,12 @@ _TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=[])
 _DATA_DIR = Path(__file__).resolve().parent / "data"
 URL_SHORTENERS_FILE = _DATA_DIR / "url_shorteners.txt"
 
-url_shorteners = set()
-for line in URL_SHORTENERS_FILE.read_text(encoding="utf-8").splitlines():
-    line = line.strip()
-    if line:
-        url_shorteners.add(line.lower())
+url_shorteners: set[str] = set()
+if URL_SHORTENERS_FILE.exists():
+    for line in URL_SHORTENERS_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            url_shorteners.add(line.lower())
 
 
 @dataclass
@@ -119,3 +120,16 @@ def parse_url(raw: str) -> UrlFeatures:
     f.path_depth = len(f.path_segments)
 
     return f
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+    from dataclasses import asdict
+
+    if len(sys.argv) != 2:
+        print("usage: python -m parsers.url_parser <URL>", file=sys.stderr)
+        sys.exit(2)
+
+    features = parse_url(sys.argv[1])
+    print(json.dumps(asdict(features), ensure_ascii=False, indent=2))
