@@ -1,13 +1,24 @@
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit, parse_qsl
+import ipaddress
+from pathlib import Path
 
 import tldextract
 
 _TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=[])
+_DATA_DIR = Path(__file__).resolve().parent / "data"
+URL_SHORTENERS_FILE = _DATA_DIR / "url_shorteners.txt"
+
+url_shorteners = set()
+for line in URL_SHORTENERS_FILE.read_text(encoding="utf-8").splitlines():
+    line = line.strip()
+    if line:
+        url_shorteners.add(line.lower())
 
 
 @dataclass
 class UrlFeatures:
+    # 1 слой
     raw: str = ""
     path: str = ""
     netloc: str = ""
@@ -23,8 +34,22 @@ class UrlFeatures:
     errors: list[str] = field(default_factory=list)
     query_params: dict[str, str] = field(default_factory=dict)
 
+    # 2 слой
+    is_ip_host: bool = False
+    is_idn: bool = False
+    idn_labels: list[str] = field(default_factory=list)
+    shortener: str = ""
+    has_credentials: bool = False
+    non_standard_port: bool = False
+
+    url_length: int = 0
+    subdomain_count: int = 0
+    path_depth: int = 0
+
 
 def parse_url(raw: str) -> UrlFeatures:
+
+    # 1 слой - базовые характеристики
     f = UrlFeatures(raw=raw)
     text = raw.strip()
 
@@ -60,5 +85,37 @@ def parse_url(raw: str) -> UrlFeatures:
     f.subdomain_labels = [x for x in ext.subdomain.split(".") if x]
     if not ext.domain and not parts.hostname:
         f.errors.append("no host")
+
+    # 2 слой - фишинг-признаки
+
+    # признак: хост - это IP адрес, а не доменное имя
+    try:
+        ipaddress.ip_address(parts.hostname or "")
+        f.is_ip_host = True
+    except ValueError:
+        pass
+
+    # признак: интернационализированный домен
+    if parts.hostname:
+        for label in parts.hostname.split("."):
+            if label.lower().startswith("xn--") or not label.isascii():
+                f.is_idn = True
+                f.idn_labels.append(label)
+
+    # признак: домен совпадает с одним из известных сокращений
+    if f"{ext.domain}.{ext.suffix}" in url_shorteners:
+        f.shortener = f"{ext.domain}.{ext.suffix}"
+
+    # признак: в netloc есть user:pass@
+    if "@" in f.netloc:
+        f.has_credentials = True
+
+    # признак: не стандартный порт
+    if f.port is not None and f.port not in (80, 443):
+        f.non_standard_port = True
+
+    f.url_length = len(f.raw)
+    f.subdomain_count = len(f.subdomain_labels)
+    f.path_depth = len(f.path_segments)
 
     return f
