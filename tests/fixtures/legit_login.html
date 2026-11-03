@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Банк - вход в личный кабинет</title>
+    <base href="https://bank-secure.ru/">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <form action="/login" method="post">
+        <input type="text" name="login">
+        <input type="hidden" name="csrf_token" value="abc123">
+        <input type="submit">
+    </form>
+    <a href="/support">Поддержка</a>
+    <a href="#">Отмена</a>
+    <iframe></iframe>
+    <img src="https://cdn.bank-secure.ru/logo.png">
+    <script src="/static/app.js"></script>
+</body>
+</html>

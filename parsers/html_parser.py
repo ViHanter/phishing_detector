@@ -1,0 +1,216 @@
+import re
+from dataclasses import dataclass, field
+from urllib.parse import urljoin, urlsplit
+
+from bs4 import BeautifulSoup, Tag
+
+from .url_parser import parse_url
+
+
+@dataclass
+class FormFeatures:
+    action: str = ""
+    action_resolved: str = ""
+    method: str = "GET"
+    field_types: list[str] = field(default_factory=list)
+    hidden_fields: list[str] = field(default_factory=list)
+    is_javascript_action: bool = False
+
+
+@dataclass
+class HtmlFeatures:
+    # 1 слой
+    raw: str = ""
+    base_url: str = ""
+    title: str = ""
+    base_href: str = ""
+    tag_count: int = 0
+    doc_length: int = 0
+
+    forms: list[FormFeatures] = field(default_factory=list)
+
+    iframes: list[str] = field(default_factory=list)
+    iframes_with_srcdoc: int = 0
+
+    scripts_inline_count: int = 0
+    scripts_external: list[str] = field(default_factory=list)
+
+    links: list[str] = field(default_factory=list)
+
+    meta_refresh_delay: int | None = None
+    meta_refresh_url: str = ""
+
+    external_hosts: list[str] = field(default_factory=list)
+
+    # 2 слой
+    cross_domain_action: bool = False
+    password_capture: bool = False
+
+    # ошибки
+    errors: list[str] = field(default_factory=list)
+
+
+def _tag_attr(tag: Tag, name: str) -> str:
+    value = tag.get(name, "")
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return " ".join(str(part) for part in value)
+    return ""
+
+
+def _resolve_url(url: str, base_for_join: str) -> str:
+    if not url or url.startswith("#"):
+        return ""
+
+    for prefix in ("javascript:", "data:", "about:", "mailto:", "tel:"):
+        if url.lower().startswith(prefix):
+            return ""
+
+    return urljoin(base_for_join, url)
+
+
+def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
+    f = HtmlFeatures(raw=html, base_url=base_url)
+    text = html.strip()
+
+    if not text:
+        f.errors.append("empty html")
+        return f
+
+    f.doc_length = len(text)
+
+    soup = BeautifulSoup(text, "html.parser")
+    f.tag_count = len(soup.find_all(True))
+    if soup.title and soup.title.string:
+        f.title = soup.title.string.strip()
+
+    # признак: тег base перенаправляет резолвинг всех относительных ссылок
+    base_for_join = base_url
+    if isinstance(base_tag := soup.find("base"), Tag):
+        base_href_value = _tag_attr(base_tag, "href")
+        if base_href_value:
+            f.base_href = base_href_value
+            base_for_join = urljoin(base_url or "", base_href_value)
+
+    # группа: формы - куда уходят данные, какие поля ввода
+    for form in soup.find_all("form"):
+        form_features = FormFeatures()
+        action = _tag_attr(form, "action")
+        form_features.action = action
+        if action.lower().startswith("javascript:"):
+            form_features.is_javascript_action = True
+        else:
+            form_features.action_resolved = _resolve_url(action, base_for_join)
+
+        form_features.method = _tag_attr(form, "method").upper() or "GET"
+
+        for inp in form.find_all("input"):
+            input_type = _tag_attr(inp, "type") or "text"
+            form_features.field_types.append(input_type)
+            if input_type == "hidden":
+                form_features.hidden_fields.append(_tag_attr(inp, "name"))
+
+        f.forms.append(form_features)
+
+    # группа: iframes - страница внутри страницы
+    for iframe in soup.find_all("iframe"):
+        if "srcdoc" in iframe.attrs:
+            f.iframes_with_srcdoc += 1
+
+        src = _resolve_url(_tag_attr(iframe, "src"), base_for_join)
+        if src:
+            f.iframes.append(src)
+
+    # группа: scripts - инлайн или внешний файл, текст инлайна не сохраняем
+    for script in soup.find_all("script"):
+        src = _resolve_url(_tag_attr(script, "src"), base_for_join)
+        if src:
+            f.scripts_external.append(src)
+        else:
+            f.scripts_inline_count += 1
+
+    # группа: links - все гиперссылки на странице
+    for a in soup.find_all("a", href=True):
+        link = _resolve_url(_tag_attr(a, "href"), base_for_join)
+        if link:
+            f.links.append(link)
+
+    # группа: meta refresh - редирект средствами HTML
+    for meta in soup.find_all("meta"):
+        if _tag_attr(meta, "http-equiv").lower() != "refresh":
+            continue
+
+        # первый meta refresh на странице выигрывает
+        if f.meta_refresh_delay is not None or f.meta_refresh_url:
+            continue
+
+        content = _tag_attr(meta, "content")
+        match = re.search(r"(\d*)\s*;?\s*url=(\S+)", content, re.IGNORECASE)
+        if match:
+            delay = match.group(1)
+            f.meta_refresh_delay = int(delay) if delay else 0
+            f.meta_refresh_url = _resolve_url(
+                match.group(2).strip("'\""), base_for_join
+            )
+        elif content.strip().isdigit():
+            f.meta_refresh_delay = int(content.strip())
+
+    # группа: прочие ресурсы - img и стили, только для подсчёта внешних доменов
+    resources = list(f.iframes) + list(f.scripts_external)
+    for img in soup.find_all("img"):
+        resolved = _resolve_url(_tag_attr(img, "src"), base_for_join)
+        if resolved:
+            resources.append(resolved)
+
+    for link_tag in soup.find_all("link"):
+        resolved = _resolve_url(_tag_attr(link_tag, "href"), base_for_join)
+        if resolved:
+            resources.append(resolved)
+
+    # признак: уникальные домены всех внешних ресурсов (реюз своего же url_parser)
+    host_set = set()
+    for resource_url in resources:
+        url_features = parse_url(resource_url)
+        if url_features.hostname:
+            host_set.add(url_features.hostname)
+
+    f.external_hosts = sorted(host_set)
+
+    # 2 слой - фишинг-признаки
+
+    # признак: action формы уходит на домен, чужой для страницы
+    if base_url:
+        page_host = urlsplit(base_url).hostname
+        if page_host:
+            for form_features in f.forms:
+                action_host = (
+                    urlsplit(form_features.action_resolved).hostname
+                    if form_features.action_resolved
+                    else ""
+                )
+                if action_host and action_host != page_host:
+                    f.cross_domain_action = True
+
+    # признак: на странице есть поле ввода пароля
+    for form_features in f.forms:
+        if "password" in form_features.field_types:
+            f.password_capture = True
+
+    return f
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+    from dataclasses import asdict
+
+    if len(sys.argv) not in (2, 3):
+        print("usage: python -m parsers.html_parser <FILE> [BASE_URL]", file=sys.stderr)
+        sys.exit(2)
+
+    with open(sys.argv[1], encoding="utf-8") as fh:
+        html_text = fh.read()
+
+    base = sys.argv[2] if len(sys.argv) == 3 else ""
+    print(json.dumps(asdict(parse_html(html_text, base)), ensure_ascii=False, indent=2))

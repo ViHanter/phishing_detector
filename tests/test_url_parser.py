@@ -93,7 +93,6 @@ def test_shortener():
     f = parse_url("https://example.com/")
     assert f.shortener == ""
 
-    # у IP domain непустой (весь IP), но шортенером быть не может
     f = parse_url("http://192.0.2.1/x")
     assert f.shortener == ""
 
@@ -110,11 +109,9 @@ def test_non_standard_port():
     f = parse_url("https://example.com:8443/login")
     assert f.non_standard_port is True
 
-    # порт не указан вовсе — это не "нестандартный порт"
     f = parse_url("https://example.com/login")
     assert f.non_standard_port is False
 
-    # стандартные порты — тоже не признак (стража бага с `or` vs `and`)
     f = parse_url("https://example.com:443/login")
     assert f.non_standard_port is False
 
@@ -127,8 +124,6 @@ def test_numeric_features():
 
 
 def test_numeric_features_on_untouched_url():
-    # ранний return по ошибке: разбор до слоя 2 не дошёл,
-    # числовые остаются дефолтными нулями — это контракт, а не баг
     f = parse_url("   ")
     assert f.subdomain_count == 0
     assert f.path_depth == 0
