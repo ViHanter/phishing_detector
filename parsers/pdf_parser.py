@@ -60,16 +60,20 @@ def parse_pdf(data: bytes) -> PdfFeatures:
     try:
         reader = PdfReader(BytesIO(data))
         f.page_count = len(reader.pages)
-    except ValueError as e:
+    except Exception as e:
         f.errors.append(f"pdf read error {e}")
         return f
 
     # признак: документ зашифрован, пробуем пустой пароль
-    if reader.is_encrypted:
+    try:
+        reader_encrypted = reader.is_encrypted
+    except Exception:
+        reader_encrypted = False
+    if reader_encrypted:
         f.is_encrypted = True
         try:
             reader.decrypt("")
-        except ValueError:
+        except Exception:
             f.errors.append("encrypted pdf")
             return f
 
@@ -92,7 +96,7 @@ def parse_pdf(data: bytes) -> PdfFeatures:
             acro_form = _direct(root.get("/AcroForm"))
             if isinstance(acro_form, dict):
                 f.has_xfa = bool(_direct(acro_form.get("/XFA")))
-    except ValueError as e:
+    except Exception as e:
         f.errors.append(f"pdf root error {e}")
 
     # группа: страницы - ссылки-аннотации и картинки для qr
@@ -118,7 +122,7 @@ def parse_pdf(data: bytes) -> PdfFeatures:
             # признак: qr-коды внутри картинок страницы (реюз qr_parser)
             try:
                 page_images = page.images
-            except ValueError:
+            except Exception:
                 page_images = []
 
             for pdf_image in page_images:
@@ -128,7 +132,7 @@ def parse_pdf(data: bytes) -> PdfFeatures:
                 image_count += 1
                 qr_features = parse_qr(pdf_image.data)
                 f.qr_codes.extend(qr_features.codes)
-    except ValueError as e:
+    except Exception as e:
         f.errors.append(f"pdf pages error {e}")
 
     # группа: поля формы и вложения
@@ -136,12 +140,12 @@ def parse_pdf(data: bytes) -> PdfFeatures:
         fields = reader.get_fields()
         if fields:
             f.form_field_names = list(fields.keys())
-    except ValueError as e:
+    except Exception as e:
         f.errors.append(f"pdf fields error {e}")
 
     try:
         f.embedded_files = list(reader.attachments.keys())
-    except ValueError as e:
+    except Exception as e:
         f.errors.append(f"pdf attachments error {e}")
 
     return f

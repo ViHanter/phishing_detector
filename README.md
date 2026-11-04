@@ -82,6 +82,44 @@ text_urls, body_html (вложенный HtmlFeatures), attachments (name, conte
 чужой для From — классика фишинга, подделать легко)
 Служебные: errors ("empty eml", "eml parse error ...", "text decode error ...")
 
+### office_parser (`parsers/office_parser.py`)
+parse_office(data: bytes) -> OfficeFeatures. Разбор OOXML-пакетов (ECMA-376:
+docx, xlsx, pptx) как zip-архива без запуска их содержимого. Ссылки тянутся из
+всех .rels с TargetMode="External", макросы (/vbaProject.bin) только фиксируются,
+QR декодируется из картинок пакета реюзом qr_parser (лимит 20 картинок по 5 МБ).
+
+CLI: python -m parsers.office_parser <FILE> — JSON со всеми полями.
+
+## Схема результата (OfficeFeatures)
+Слой 1 (факты): sha256, raw_size, entry_count, doc_type (docx/xlsx/pptx по
+[Content_Types].xml), links (внешние ссылки всех rels), has_macros,
+embedded_files (word/embeddings/...), qr_codes
+Служебные: errors ("empty office", "not a zip", "not an ooxml package",
+"office read error ...", "rels parse error ...")
+Примечание: старые OLE-форматы (.doc, .xls, .ppt) не разбираются — попадают в
+"errors": "not a zip".
+
+### archive_parser (`parsers/archive_parser.py`)
+parse_archive(data: bytes) -> ArchiveFeatures. Разбор ZIP (zipfile), 7z (py7zr,
+извлечение в память через BytesIOFactory) и RAR (rarfile — работает только если
+на машине есть unrar/unar/bsdtar, иначе ошибки are "rar read error ...").
+Содержимое не извлекается, кроме маленьких картинок для QR (лимит 10 по 5 МБ);
+файлы читаются по metadata, поэтому zip-бомба не вредит (но коэффициент сжатия
+остаётся в результате и отдаётся в слой анализа, ТЗ: ограничения по числу файлов,
+размеру и коэффициенту сжатия).
+
+CLI: python -m parsers.archive_parser <FILE> — JSON со всеми полями.
+
+## Схема результата (ArchiveFeatures)
+Слой 1 (факты): sha256, raw_size, format ("zip"/"7z"/"rar"), entry_count,
+file_names (урезано до 200 с names_truncated), total_uncompressed,
+total_compressed, qr_codes
+Слой 2 (признаки озорства): compression_ratio (во сколько раз раздувается),
+has_nested_archives, has_path_traversal (имена ../, /..., с \ —
+распаковка вывалит файлы мимо папки)
+Служебные: errors ("empty archive", "unsupported archive format",
+"zip read error ...", "7z read error ...", "rar read error ...")
+
 ## Данные
 parsers/data/url_shorteners.txt — 1454 домена сокращателей
 Источник: https://github.com/PeterDaveHello/url-shorteners (list, master)
@@ -97,6 +135,8 @@ pytest -v
   js_doc.pdf — PDF с /OpenAction = /JavaScript
   qr_doc.pdf — две страницы с QR-картинками (обычный и инвертированный)
   evil_qr.png, evil_qr_inverted.png — contents https://evil.ru/phish
+  evil.docx — docx с внешними ссылками, макросом, embedding и QR-картинкой
+  evil.zip, evil.7z — архивы с QR-картинкой; в zip ещё вложенный архив и имя ../
 
 Фикстуры evil_qr*.png, qr_doc.pdf генерированы zxing-cpp + reportlab, pdf-фикстуры
 без qr — pypdf; при необходимости перегенерации временно ставьте reportlab
@@ -105,4 +145,5 @@ pytest -v
 ## Лицензии
 Список сокращателей — PeterDaveHello/url-shorteners, CC-BY-SA-4.0 (аттрибуция
 обязательна при использовании). Библиотеки: pytest, tldextract, beautifulsoup4,
-pypdf (BSD), zxing-cpp (Apache-2.0), Pillow (MIT-CMU).
+pypdf (BSD), zxing-cpp (Apache-2.0), Pillow (MIT-CMU), py7zr (LGPL-2.1),
+rarfile (ISC).

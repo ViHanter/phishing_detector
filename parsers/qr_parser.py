@@ -34,13 +34,13 @@ def parse_qr(data: bytes) -> QrFeatures:
     try:
         image = Image.open(BytesIO(data))
         image.load()
-    except ValueError as e:
+    except Exception as e:
         f.errors.append(f"image load error {e}")
         return f
 
     try:
         results = zxingcpp.read_barcodes(image)
-    except ValueError as e:
+    except Exception as e:
         f.errors.append(f"qr decode error {e}")
         return f
 
