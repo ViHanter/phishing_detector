@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html><head><title>lazy page</title></head>
+<body>
+<h1>загрузить страницу</h1>
+<script>
+var add = function () {
+    document.body.innerHTML += '<a id="dyn" href="https://evil.ru/dyn">go</a>';
+    var img = document.createElement("img");
+    img.src = "http://cdn.evil.ru/logo.png";
+    document.body.appendChild(img);
+};
+document.addEventListener("load", add);
+window.addEventListener("DOMContentLoaded", add);
+setTimeout(add, 100);
+</script>
+</body></html>

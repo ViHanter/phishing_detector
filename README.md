@@ -146,6 +146,88 @@ has_nested_archives, has_path_traversal (имена ../, /..., с \ —
 parsers/data/url_shorteners.txt — 1454 домена сокращателей
 Источник: https://github.com/PeterDaveHello/url-shorteners (list, master)
 
+## База знаний и API (backend/, работа Человека 3)
+Файлы Ксении (перенесены в backend/ без изменений):
+  main.py — REST API (FastAPI): POST /scan сохраняет результат разбора в
+  PostgreSQL, POST /check — лёгкий модуль применения правил: сначала
+  детерминированные url-фичи layer 2 (is_ip_host, shortener, has_credentials,
+  is_idn, non_standard_port → verdict "suspect" с reason-кодом
+  ip_instead_of_domain / url_shortener / credentials_in_url / idn_characters /
+  non_standard_port), затем пакет правил из Redis; отдаёт
+  verdict/reason/confidence
+  compiler.py — компилятор правил: берёт scan'ы из PostgreSQL, собирает
+  правила (brand-domain mismatch), складывает пакет в Redis под ключом
+  compiled_rules
+  docker-compose.yml — postgres:16 (порт 5436, schema.sql монтируется в
+  /docker-entrypoint-initdb.d) + redis:7 + сервис api (backend/Dockerfile)
+  requirements.txt — быстродейственные зависимости backend (fastapi, asyncpg,
+  redis и т.д.; не нужны парсерам и обычным тестам)
+  schema.sql — DDL таблицы scans (id BIGSERIAL, source_url, final_url,
+  dom_hash, visual_logo_hash, detected_brand, brand_confidence REAL,
+  has_password_form, created_at TIMESTAMPTZ) + индексы
+
+Запуск:
+    docker compose -f backend/docker-compose.yml up -d --build
+    python -m backend.compiler   # собрать правила из базы в Redis
+    curl -X POST localhost:8000/check -d '{"url": "http://192.168.1.5/login"}' \
+         -H 'Content-Type: application/json'
+
+Креды задаются переменными окружения POSTGRES_USER/POSTGRES_PASSWORD/
+POSTGRES_DB (compose подставляет их в postgres и в сервис api), POSTGRES_HOST/
+POSTGRES_PORT и REDIS_URL — по ТЗ (п. 4.2.4) через .env вне репозитория /
+Docker secrets; дефолты совместимы с локальным запуском из compose.
+«Нелегальные» параметры запроса url маскируются перед выдачей в логи/вывод:
+функция masked_url в main.py заменяет значения query-параметров на ***
+
+## Рендер (render/renderer.py, ТЗ п. 5.5 / 3)
+render_html(html, defer_ms, timeout_ms) → RenderFeatures:
+  скриншот страницы (PNG, bytes + sha256 + size), итоговый DOM (dom_html с
+  динамически вставленными узлами — в тесте link появляется только после JS),
+  requests — все сетевые запросы страницы, blocked_http — какие именно
+  отбиты: рендер идёт в оффлайне, все http(s)-запросы route.abort, только
+  file:// проходит; console/page errors собраны; rendered — полный HtmlFeatures
+  итогового DOM (формы, password_capture, links — всё из после-JS состояния)
+  errors — "empty html", "playwright не установлен" (ImportError),
+  "render error ..." (launch/timeout)
+
+CLI: python -m render.renderer <HTML FILE> [--png OUT.png] — JSON в stdout
+(байты скрина в JSON заменяются метаданными sha256/size ф-цией render_payload)
+Зависимость: pip install playwright && playwright install chromium
+
+## Стык dispatcher → база знаний (backend/adapters.py)
+scan_payload(result, page_url="") — превращает DispatchResult в тело POST /scan:
+  html: source_url = page_url (или base_url.features), has_password_form
+  eml: source_url = первая ссылка html-части (или text_urls)
+  url: source_url = raw первой url
+  pdf/office: links → qr_codes (первая внешняя ссылка)
+  qr/archive: первый декодированный код
+  нет url — вернёт None (грузить нечего); dom_hash/visual_logo_hash и поля
+  бренда заполняются позже визуальным пайплайном Человека 1
+check_url_via_api(url) / scan_via_api(payload) — вызовы лёгкого движка
+(только на локальный API, сеть никуда больше не убегает).
+CLI: python -m backend.adapters <FILE> — печатает тело /scan для объекта.
+
+### dispatcher (`parsers/dispatcher.py`)
+Единый программный интерфейс экстракторов (ТЗ п. 5 «модульность»). Определяет
+тип объекта по сигнатуре содержимого (двоичные форматы: PDF PK zip/ooxml/olé,
+7z/rar, магия картинок), затем по расширению, затем по эвристикам контента
+(EML-заголовки, список URL, HTML/JS-сниппеты), и вызывает профильный экстрактор.
+
+Контроль качества распознавания фикстурами: eml/pdf/office/archive/qr/js/html/url.
+
+## Схема результата (DispatchResult)
+source (путь, если известен), kind (pdf/office/archive/qr/eml/html/js/url/""),
+sha256, raw_size, features (полный asdict профильного экстрактора, включая его
+errors), errors (сверху: "empty object", "unsupported object", "file read error ...")
+kind "url": features["urls"] — список UrlFeatures построчно (URL в том числе списком).
+
+CLI:
+    python -m parsers.dispatcher <FILE>              # один объект, JSON в stdout
+    python -m parsers.dispatcher <DIR> --out <JSONL> # каталог: по строке JSON на объект
+Пакетный режим пишет журнал хода анализа в stderr (файл, kind, time_ms) — задел
+под метрику полноты обработки >= 99% (п. 4.2.2) и повторный запуск с места
+остановки (п. 4.2.3). Битые объекты в батче не прерывают обработку.
+
 ## Тесты
 pytest -v
 

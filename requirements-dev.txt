@@ -6,3 +6,4 @@ zxing-cpp >= 3.1.1
 Pillow >= 12.3.0
 py7zr >= 1.1.4
 rarfile >= 4.5
+playwright >= 1.49.0

@@ -131,6 +131,33 @@ def parse_js(source: str) -> JsFeatures:
     return f
 
 
+def aggregate_jfeatures(parts: list[JsFeatures]) -> JsFeatures:
+    f = JsFeatures()
+
+    for part in parts:
+        f.entropy = max(f.entropy, part.entropy)
+        f.raw_size += part.raw_size
+        f.blob_count += part.blob_count
+        f.eval_count += part.eval_count
+        f.dom_write_count += part.dom_write_count
+        f.dom_build_count += part.dom_build_count
+        f.network_call_count += part.network_call_count
+        f.storage_call_count += part.storage_call_count
+        f.timer_count += part.timer_count
+        f.event_handlers = list(
+            dict.fromkeys(f.event_handlers + part.event_handlers)
+        )
+        f.urls = list(dict.fromkeys(f.urls + part.urls))
+        f.looks_obfuscated = f.looks_obfuscated or part.looks_obfuscated
+        f.writes_dom = f.writes_dom or part.writes_dom
+        f.defers_load = f.defers_load or part.defers_load
+        f.posts_input_data = f.posts_input_data or part.posts_input_data
+        f.checks_antibot = f.checks_antibot or part.checks_antibot
+        f.errors.extend(part.errors)
+
+    return f
+
+
 if __name__ == "__main__":
     import json
     import sys

@@ -4,6 +4,7 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup, Tag
 
+from .js_parser import JsFeatures, aggregate_jfeatures, parse_js
 from .url_parser import parse_url
 
 
@@ -34,6 +35,9 @@ class HtmlFeatures:
 
     scripts_inline_count: int = 0
     scripts_external: list[str] = field(default_factory=list)
+    inline_scripts: list[str] = field(default_factory=list)
+
+    js: JsFeatures = field(default_factory=JsFeatures)
 
     links: list[str] = field(default_factory=list)
 
@@ -123,12 +127,17 @@ def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
             f.iframes.append(src)
 
     # группа: scripts - инлайн или внешний файл, текст инлайна не сохраняем
+    scripts_count = 0
     for script in soup.find_all("script"):
+        scripts_count += 1
         src = _resolve_url(_tag_attr(script, "src"), base_for_join)
         if src:
             f.scripts_external.append(src)
-        else:
-            f.scripts_inline_count += 1
+        elif script.string:
+            f.inline_scripts.append(script.string)
+
+    f.scripts_inline_count = scripts_count - len(f.scripts_external)
+    f.js = aggregate_jfeatures([parse_js(text) for text in f.inline_scripts])
 
     # группа: links - все гиперссылки на странице
     for a in soup.find_all("a", href=True):
