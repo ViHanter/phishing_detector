@@ -82,6 +82,28 @@ text_urls, body_html (вложенный HtmlFeatures), attachments (name, conte
 чужой для From — классика фишинга, подделать легко)
 Служебные: errors ("empty eml", "eml parse error ...", "text decode error ...")
 
+### js_parser (`parsers/js_parser.py`)
+parse_js(source: str) -> JsFeatures. Статический разбор текста JavaScript-сценария,
+код не запускается (ТЗ п. 4.2.4). Признаки по ТЗ: обфускация (энтропия Шеннона,
+длинные base64/hex-блобы), исполнение строк (eval, new Function, atob),
+динамическая вставка в DOM, сетевые вызовы, хранилища, таймеры, обработчики
+событий, url-литералы в коде (для графа сценариев и ресурсов).
+
+CLI: python -m parsers.js_parser <FILE> — JSON со всеми полями.
+
+## Схема результата (JsFeatures)
+Слой 1 (факты): sha256, raw_size, entropy, blob_count (блобы >= 200 символов),
+счётчики eval/dom_write/dom_build/network/storage/timer, event_handlers,
+urls (литералы http(s) в коде)
+Слой 2 (интерпретации фишинга, эвристики): looks_obfuscated (entropy >= 5.2,
+либо блоб в связке с исполнением строк), writes_dom (динамическая вставка —
+факт, сам по себе не вердикт), defers_load (таймеры или события загрузки),
+posts_input_data (обработчики ввода/submit + сетевой вызов или FormData),
+checks_antibot (webdriver/phantomjs/selenium/headless)
+Служебные: errors ("empty script")
+Примечание: сравнение обфускация по энтропии — порог опытный, короткие
+скрипты имеют несколько завышенную энтропию; решающий сигнал — блоб + eval.
+
 ### office_parser (`parsers/office_parser.py`)
 parse_office(data: bytes) -> OfficeFeatures. Разбор OOXML-пакетов (ECMA-376:
 docx, xlsx, pptx) как zip-архива без запуска их содержимого. Ссылки тянутся из
@@ -130,6 +152,7 @@ pytest -v
 Фикстуры в tests/fixtures/ — только рукодельные (легит/фишинг собраны вручную,
 безопасны для git; реальные фиш-образцы не скачиваются):
   legit_login.html, phish_login.html, broken.html — для html/url
+  obfuscated.js, benign.js — обфусцированный и обычный сценарии для js_parser
   sample.eml — письмо с mismatch Reply-To, html-формой и вложением
   phishing_doc.pdf — PDF со ссылкой-аннотацией и вложением
   js_doc.pdf — PDF с /OpenAction = /JavaScript
