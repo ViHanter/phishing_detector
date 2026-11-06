@@ -1,0 +1,20 @@
+﻿version: "0.1"
+codes:
+  - id: URL_IP_HOST
+    meaning: "Хост — IP-адрес"
+    level: suspicious
+  - id: HTML_CROSS_DOMAIN_ACTION
+    meaning: "Форма отправляет данные на чужой домен"
+    level: phishing
+  - id: HTML_PASSWORD_CAPTURE
+    meaning: "На странице есть поле пароля"
+    level: suspicious
+  - id: PDF_JS
+    meaning: "JavaScript в PDF"
+    level: phishing
+  - id: OFFICE_MACROS
+    meaning: "Макросы в Office"
+    level: phishing
+  - id: ARCHIVE_PATH_TRAVERSAL
+    meaning: "Path traversal в архиве"
+    level: phishing

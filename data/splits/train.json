@@ -1,0 +1,4 @@
+[
+  "tests\\fixtures\\legit_login.html",
+  "tests\\fixtures\\phish_login.html"
+]
