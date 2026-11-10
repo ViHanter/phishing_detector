@@ -191,6 +191,7 @@ def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
     # признак: action формы уходит на домен, чужой для страницы
     if base_url:
         page_host = urlsplit(base_url).hostname
+        base_href_host = urlsplit(f.base_href).hostname if f.base_href else ""
         if page_host:
             for form_features in f.forms:
                 action_host = (
@@ -198,7 +199,11 @@ def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
                     if form_features.action_resolved
                     else ""
                 )
-                if action_host and action_host != page_host:
+                if (
+                    action_host
+                    and action_host != page_host
+                    and action_host != base_href_host
+                ):
                     f.cross_domain_action = True
 
     # признак: на странице есть поле ввода пароля

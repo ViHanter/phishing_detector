@@ -1,0 +1,12 @@
+{
+  "is_ip_host": -0.533,
+  "is_idn": 0.0,
+  "shortener": 0.0,
+  "has_credentials": 0.0,
+  "cross_domain_action": 0.283,
+  "password_capture": 0.283,
+  "reply_to_mismatch": 0.326,
+  "has_macros": 0.326,
+  "has_javascript": 0.0,
+  "path_traversal": 0.326
+}

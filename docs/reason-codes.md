@@ -1,0 +1,19 @@
+# Справочник кодов причин
+
+| Код | Описание | Уровень |
+|---|---|---|
+| `URL_IP_HOST` | Хост — IP-адрес | suspicious |
+| `HTML_CROSS_DOMAIN_ACTION` | Форма отправляет данные на чужой домен | phishing |
+| `HTML_PASSWORD_CAPTURE` | На странице есть поле пароля | suspicious |
+| `PDF_JS` | JavaScript в PDF | phishing |
+| `OFFICE_MACROS` | Макросы в Office | phishing |
+| `ARCHIVE_PATH_TRAVERSAL` | Path traversal в архиве | phishing |
+| `URL_SHORTENER` | URL — домен сокращателя ссылок | suspicious |
+| `HTML_META_REFRESH` | Мета-редирект страницы | suspicious |
+| `EML_REPLY_TO_MISMATCH` | Reply-to не совпадает с From | suspicious |
+| `EML_AUTH_FAIL` | Провал SPF/DKIM/DMARC | suspicious |
+| `PDF_EMBEDDED_LINKS` | Ссылки внутри PDF | suspicious |
+| `PDF_EMBEDDED_FILES` | Вложения внутри PDF | suspicious |
+| `QR_EMBEDDED_URL` | QR-код содержит URL | suspicious |
+| `QR_SUSPICIOUS_URL` | QR-код ведёт на подозрительный URL (IP, сокращатель, креды, IDN) | phishing |
+| `SUSPICIOUS_JS` | Подозрительный JS: обфускация, отдача ввода, отложенная логика | suspicious |

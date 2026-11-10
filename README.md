@@ -247,6 +247,38 @@ pytest -v
 без qr — pypdf; при необходимости перегенерации временно ставьте reportlab
 (рантайм-зависимости парсеров от него нет).
 
+## Полный пайплайн (после слияния частей)
+```
+   объект (url / html / eml / pdf / docx / zip / png / js)
+        │
+   parsers = экстракторы (слои 1+2, всегда не падают)
+        │
+   parsers.dispatcher ─ OR ─ core.dispatcher (Маша: office vs archive по PK)
+        │
+   core.pipeline.evaluate_reasons → Reason(code, level)
+        │
+   verdict phishing / suspicious / clean / unknown
+        ├──────────► kb db (SQLite, кампании по DOM-skeleton-хэшу)
+        │
+   rules.export → rules/rules.json (9 правил: url + html + office + archive)
+        │
+   backend.url_rules → POST /check (сначала статические, потом Redis compiled_rules)
+        └──────────► backend POST /scan (Postgres, DDL schema.sql)
+```
+Единый CLI Маши: python3 cli.py {analyze --save, render, process-dir,
+js, phash, export-rules, train-ml, gen-docs}. Метрики на фикстурах:
+python3 scripts/metrics.py — confusion-матрица accuracy/recall/FP.
+
+## Дубли-компоненты после слияния (осознанно оставлены)
+- core/dispatcher.py — тонкий роутер над parsers.*; parsers/dispatcher.py —
+  расширенный (DispatchResult, sha256, батч-журнал, JSONL). Для
+  отчет/базы знаний используется core.
+- renderer/ — async-обёртка над render/renderer.py (единственный реализация).
+- docker-compose.yml (корень, api Маши :8000) и backend/docker-compose.yml
+  (db + redis + api, тоже :8000) — одновременно запускать не на один порт.
+- ТЗ разрешает это до демонстрации: один «фронт» на CLI cli.py, другой на
+  backend/:8000.
+
 ## Лицензии
 Список сокращателей — PeterDaveHello/url-shorteners, CC-BY-SA-4.0 (аттрибуция
 обязательна при использовании). Библиотеки: pytest, tldextract, beautifulsoup4,

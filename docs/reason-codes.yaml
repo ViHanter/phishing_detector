@@ -18,3 +18,30 @@ codes:
   - id: ARCHIVE_PATH_TRAVERSAL
     meaning: "Path traversal в архиве"
     level: phishing
+  - id: URL_SHORTENER
+    meaning: "URL — домен сокращателя ссылок"
+    level: suspicious
+  - id: HTML_META_REFRESH
+    meaning: "Мета-редирект страницы"
+    level: suspicious
+  - id: EML_REPLY_TO_MISMATCH
+    meaning: "Reply-to не совпадает с From"
+    level: suspicious
+  - id: EML_AUTH_FAIL
+    meaning: "Провал SPF/DKIM/DMARC"
+    level: suspicious
+  - id: PDF_EMBEDDED_LINKS
+    meaning: "Ссылки внутри PDF"
+    level: suspicious
+  - id: PDF_EMBEDDED_FILES
+    meaning: "Вложения внутри PDF"
+    level: suspicious
+  - id: QR_EMBEDDED_URL
+    meaning: "QR-код содержит URL"
+    level: suspicious
+  - id: QR_SUSPICIOUS_URL
+    meaning: "QR-код ведёт на подозрительный URL (IP, сокращатель, креды, IDN)"
+    level: phishing
+  - id: SUSPICIOUS_JS
+    meaning: "Подозрительный JS: обфускация, отдача ввода, отложенная логика"
+    level: suspicious

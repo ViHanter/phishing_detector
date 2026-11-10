@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 from typing import Optional
 
 import asyncpg
@@ -37,21 +38,10 @@ class CheckRequest(BaseModel):
     url: str
 
 
-URL_SUSPICION_RULES = [
-    ("is_ip_host", "ip_instead_of_domain"),
-    ("shortener", "url_shortener"),
-    ("has_credentials", "credentials_in_url"),
-    ("is_idn", "idn_characters"),
-    ("non_standard_port", "non_standard_port"),
-]
-
-
 def url_verdict(url: str) -> dict[str, object] | None:
-    features = parse_url(url)
-    for flag, reason in URL_SUSPICION_RULES:
-        if getattr(features, flag, False):
-            return {"verdict": "suspect", "reason": reason, "confidence": 0.8}
-    return None
+    from backend.url_rules import url_verdict as _url_verdict
+
+    return _url_verdict(url)
 
 
 def masked_url(url: str) -> str | None:
