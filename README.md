@@ -279,6 +279,30 @@ python3 scripts/metrics.py — confusion-матрица accuracy/recall/FP.
 - ТЗ разрешает это до демонстрации: один «фронт» на CLI cli.py, другой на
   backend/:8000.
 
+## LLM-трек (llm/, опциональный слой над конвейером)
+Конфигурация через env: LLM_BASE_URL (по умолчанию Ollama
+http://localhost:11434/v1 — какой угодно OpenAI-совместимый сервер), LLM_MODEL
+(по умолчанию qwen2.5:3b-instruct), LLM_API_KEY, LLM_TIMEOUT. Любой сбой сети —
+не крах, а фолбэк: пояснение собирается статикой из docs/reason-codes.yaml.
+
+  generate_rules — ТЕКСТОВОЕ описание угрозы → JSON-правила с валидацией кодов
+  (condition мапится только на реальные reason-коды из reason-codes.yaml),
+  merge по id в rules/llm_rules.json. Этот файл backend.url_rules грузит ВМЕСТЕ
+  с rules.json — LLM-правила летят прямо в /check без перенастроек.
+      python3 -m llm.generate_rules описание-кампании.md
+
+  explain — вердикт + reason-коды → человеческое пояснение (cli: analyze --explain).
+  Оффлайн-режим (никогда не нужен сети): env LLM_OFFLINE=1.
+
+  finetune/ — дообучение пояснителя на своей машине (GPU):
+      pip install torch transformers peft trl accelerate
+      python3 -m llm.finetune.export_dataset explain   # kb/phishing.db → datasets/explain.jsonl
+      python3 -m llm.finetune.train_lora --base Qwen/Qwen2.5-3B-Instruct
+  Результат — LoRA-адаптер в llm/finetune/out_lora (vLLM/ollama можно подключить
+  как модель и к generate_rules и к explain через LLM_BASE_URL/LLM_MODEL).
+  Без использования: генерации правил финтуна под наборы reason-кодов — той же
+  командой export_dataset с режимом rules (TODO).
+
 ## Лицензии
 Список сокращателей — PeterDaveHello/url-shorteners, CC-BY-SA-4.0 (аттрибуция
 обязательна при использовании). Библиотеки: pytest, tldextract, beautifulsoup4,

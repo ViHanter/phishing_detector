@@ -12,6 +12,7 @@ URL_SUSPICION_RULES = [
 ]
 
 RULES_FILE = Path(__file__).resolve().parent.parent / "rules" / "rules.json"
+LLM_RULES_FILE = Path(__file__).resolve().parent.parent / "rules" / "llm_rules.json"
 
 RULE_CODE_TO_FLAG = {
     "URL_IP_HOST": "is_ip_host",
@@ -23,16 +24,19 @@ RULE_CODE_TO_FLAG = {
 
 
 def load_static_rules(rules_file: Path = RULES_FILE) -> list[dict[str, object]]:
-    if not rules_file.exists():
-        return []
-    with open(rules_file, encoding="utf-8") as fh:
-        pack = json.load(fh)
-    return [
-        rule
-        for rule in pack.get("rules", [])
-        if isinstance(rule, dict)
-        and str(rule.get("condition", "")).split(" == ")[0] in RULE_CODE_TO_FLAG
-    ]
+    rules: list[dict[str, object]] = []
+    for source in (rules_file, LLM_RULES_FILE):
+        if not source.exists():
+            continue
+        with open(source, encoding="utf-8") as fh:
+            pack = json.load(fh)
+        rules.extend(
+            rule
+            for rule in pack.get("rules", [])
+            if isinstance(rule, dict)
+            and str(rule.get("condition", "")).split(" == ")[0] in RULE_CODE_TO_FLAG
+        )
+    return rules
 
 
 def static_rule_verdict(

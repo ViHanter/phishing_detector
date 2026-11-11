@@ -26,6 +26,9 @@ def main():
     analyze_parser.add_argument("file", type=str)
     analyze_parser.add_argument("--base-url", type=str, default="")
     analyze_parser.add_argument("--save", action="store_true")
+    analyze_parser.add_argument(
+        "--explain", action="store_true", help="Пояснение вердикта простым языком (LLM)"
+    )
 
     # Рендер
     render_parser = subparsers.add_parser("render", help="Рендеринг HTML в картинку")
@@ -71,6 +74,17 @@ def main():
             print(f"[+] Сохранено в БД (Кампания: {dom_hash[:8] if dom_hash else 'нет'})")
         
         print(json.dumps(asdict(result), ensure_ascii=False, indent=2))
+
+        if args.explain:
+            try:
+                from llm.explain import explain
+
+                wording = explain(
+                    result.verdict, [r.code for r in result.reasons]
+                )
+                print(f"\nПояснение: {wording.text}")
+            except Exception as e:
+                print(f"Не удалось получить пояснение: {e}")
 
     elif args.command == "render":
         try:
