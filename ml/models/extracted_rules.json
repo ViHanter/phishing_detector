@@ -1,0 +1,43 @@
+{
+  "version": "2.0-ml",
+  "generated_by": "Phishing Intelligence Pipeline ML Rule Extractor",
+  "total_rules": 4,
+  "rules": [
+    {
+      "id": "ml_rule_has_macros",
+      "description": "Наличие исполняемых макросов (VBA) во вложенных офисных документах",
+      "condition": "has_macros == true",
+      "verdict": "phishing",
+      "reason": "OFFICE_MACROS",
+      "weight": 1.0,
+      "source": "ml_decision_tree_extractor"
+    },
+    {
+      "id": "ml_rule_path_traversal",
+      "description": "Попытка выхода за пределы каталога (Path Traversal ../) в архиве",
+      "condition": "path_traversal == true",
+      "verdict": "phishing",
+      "reason": "ARCHIVE_PATH_TRAVERSAL",
+      "weight": 1.0,
+      "source": "ml_decision_tree_extractor"
+    },
+    {
+      "id": "ml_rule_brand_domain_mismatch",
+      "description": "Визуальная имитация известного бренда на нелегитимном стороннем домене",
+      "condition": "brand_domain_mismatch == true",
+      "verdict": "phishing",
+      "reason": "BRAND_DOMAIN_MISMATCH",
+      "weight": 1.0,
+      "source": "ml_decision_tree_extractor"
+    },
+    {
+      "id": "ml_rule_cross_domain_action",
+      "description": "Отправка введенных пользователем данных формы на сторонний (чужой) домен",
+      "condition": "cross_domain_action == true",
+      "verdict": "phishing",
+      "reason": "HTML_CROSS_DOMAIN_ACTION",
+      "weight": 1.0,
+      "source": "ml_decision_tree_extractor"
+    }
+  ]
+}

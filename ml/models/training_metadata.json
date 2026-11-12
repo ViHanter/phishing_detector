@@ -1,0 +1,37 @@
+{
+  "model_version": "v1.0-mvp",
+  "algorithm": "LogisticRegression + DecisionTree",
+  "feature_names": [
+    "is_ip_host",
+    "is_idn",
+    "shortener",
+    "has_credentials",
+    "cross_domain_action",
+    "password_capture",
+    "reply_to_mismatch",
+    "has_macros",
+    "has_javascript",
+    "path_traversal",
+    "brand_domain_mismatch",
+    "qr_embedded_url",
+    "looks_obfuscated",
+    "defers_load",
+    "has_hidden_elements",
+    "non_standard_port"
+  ],
+  "train_samples": 21,
+  "val_samples": 8,
+  "test_samples": 8,
+  "threshold_phishing": 0.5,
+  "threshold_suspicious": 0.418,
+  "test_metrics": {
+    "accuracy": 1.0,
+    "recall_threats": 1.0,
+    "recall_phishing": 1.0,
+    "precision": 1.0,
+    "f1_score": 1.0,
+    "fp_phishing_on_clean": 0,
+    "fp_threat_on_clean": 0
+  },
+  "extracted_rules_count": 4
+}

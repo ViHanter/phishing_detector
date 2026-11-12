@@ -1,12 +1,18 @@
 {
-  "is_ip_host": -0.533,
-  "is_idn": 0.0,
-  "shortener": 0.0,
+  "is_ip_host": 0.279,
+  "is_idn": 0.381,
+  "shortener": 0.202,
   "has_credentials": 0.0,
-  "cross_domain_action": 0.283,
-  "password_capture": 0.283,
-  "reply_to_mismatch": 0.326,
-  "has_macros": 0.326,
-  "has_javascript": 0.0,
-  "path_traversal": 0.326
+  "cross_domain_action": 1.211,
+  "password_capture": -0.043,
+  "reply_to_mismatch": 0.196,
+  "has_macros": 0.686,
+  "has_javascript": 0.374,
+  "path_traversal": 0.686,
+  "brand_domain_mismatch": 0.616,
+  "qr_embedded_url": 0.196,
+  "looks_obfuscated": 0.383,
+  "defers_load": -0.296,
+  "has_hidden_elements": -0.286,
+  "non_standard_port": 0.0
 }
