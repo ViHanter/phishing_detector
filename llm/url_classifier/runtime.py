@@ -12,12 +12,14 @@ LABEL_NAMES = {0: "safe", 1: "phishing"}
 
 EXPLAIN_SYSTEM_PROMPT = (
     "Ты объясняешь решение классификатора URL. Используй только перечисленные факты. "
-    "Для класса phishing укажи 1-2 факта, которые выглядят нетипично или похожи на "
-    "маскировку: поддомены, токены входа, длинные идентификаторы, дефисы, query. "
-    "Для класса safe укажи 1-2 факта, говорящих за обычную структуру: короткий путь, "
-    "отсутствие подозрительных токенов, бренд-токен в хосте, www. "
-    "Не выдумывай подделку бренда. Если подходящих фактов действительно нет, скажи, "
-    "что решение основано на статистике структуры URL. Одно короткое предложение на русском."
+    "Запрещено упоминать поддомены или маскировку поддоменов, если subdomains: none. "
+    "Запрещено упоминать токены входа, если login/secure-like tokens: none. "
+    "Запрещено упоминать бренд, если brand tokens in host: none. "
+    "Для класса phishing укажи 1-2 реально присутствующих факта: поддомены с дефисом, "
+    "токены входа, длинные идентификаторы в пути. Для класса safe укажи 1-2 факта: "
+    "короткий путь, отсутствие подозрительных токенов, бренд-токен в хосте, www. "
+    "Если подходящих фактов нет, скажи, что это статистический сигнал модели без "
+    "отчётливых структурных признаков риска. Одно короткое предложение на русском."
 )
 
 BRAND_TOKENS = (
@@ -30,6 +32,30 @@ SUSPICIOUS_TOKENS = (
     "login", "signin", "secure", "verify", "account", "pay", "auth",
     "recovery", "confirm", "reset",
 )
+
+UNSUPPORTED_REASON = (
+    "Отчётливых структурных признаков риска нет; это статистический сигнал модели."
+)
+
+
+def _has_structural_risk_facts(url: str) -> bool:
+    """Only facts that can really support a phishing rationale.
+
+    Long ids, missing ``www.`` and a bare domain are deliberately excluded:
+    the LoRA adapter learned them as shortcuts from the training data.
+    """
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    labels = [label for label in host.split(".") if label]
+    registered = ".".join(labels[-2:]) if len(labels) > 2 else host
+    subdomains = labels[:-2]
+    joined = " ".join(labels + [part for part in parsed.path.lower().split("/") if part])
+
+    if any(token in joined for token in SUSPICIOUS_TOKENS):
+        return True
+    if subdomains and "-" in registered:
+        return True
+    return False
 
 
 def _url_facts(url: str) -> str:
@@ -171,7 +197,12 @@ class UrlClassifier:
                 use_cache=True,
             )
         new_tokens = output[0][enc["input_ids"].shape[1]:]
-        return _clean_reason(self.tokenizer.decode(new_tokens, skip_special_tokens=True))
+        reason = _clean_reason(self.tokenizer.decode(new_tokens, skip_special_tokens=True))
+        if verdict == "phishing" and not _has_structural_risk_facts(url):
+            # Base Qwen can hallucinate a plausible story (e.g. "subdomain
+            # masking" when subdomains: none). Do not show unsupported text.
+            return UNSUPPORTED_REASON
+        return reason
 
     def predict(self, urls: list[str], batch_size: int = 8, explain: bool = False) -> list[dict]:
         from llm.url_classifier.train_qwen_url import build_prompt

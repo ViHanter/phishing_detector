@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from core.config import MAX_UPLOAD_BYTES, ENABLE_QWEN
 from core.pipeline import analyze_object
+from core.qwen_signal import qwen_signal_supported
 from core.verdict_fusion import fuse_verdicts
 from api.routes.qwen import qwen_classify
 from storage.database import save_scan
@@ -33,8 +34,23 @@ def scan_url(payload: URLScanRequest):
     if ENABLE_QWEN and payload.include_qwen:
         qwen = qwen_classify(url)
         body["qwen"] = qwen
-        # Rules stay authoritative: Qwen may only raise a clean URL to suspicious.
-        if qwen.get("available") and qwen.get("verdict") == "phishing" and body.get("verdict") == "clean":
+        supported = qwen_signal_supported(url, body.get("features"))
+        qwen["signal_supported"] = supported
+
+        if qwen.get("available") and qwen.get("verdict") == "phishing" and not supported:
+            qwen["note"] = (
+                "Оценка Qwen не подтверждена структурными признаками риска; "
+                "вердикт не изменён."
+            )
+
+        # Rules stay authoritative: Qwen may only raise a clean URL to suspicious,
+        # and only when the URL itself contains structural risk evidence.
+        if (
+            qwen.get("available")
+            and qwen.get("verdict") == "phishing"
+            and body.get("verdict") == "clean"
+            and supported
+        ):
             body["verdict"] = fuse_verdicts(body["verdict"], "phishing", True)
             probability = qwen.get("prob_phishing", 0)
             evidence = f"prob_phishing={float(probability):.4f}" if isinstance(probability, (int, float)) else ""

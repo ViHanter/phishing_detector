@@ -168,7 +168,19 @@ explanation is informational and can be wrong; it does not affect the verdict.
 Rules remain authoritative: Qwen never clears a rule match and never
 independently changes the final verdict to `phishing`. When the rules say
 `clean` and Qwen says `phishing`, the final verdict becomes `suspicious` with
-reason `QWEN_URL_SIGNAL`.
+reason `QWEN_URL_SIGNAL` only if the URL also has structural risk evidence:
+a login/secure-like token, subdomains together with a hyphen in the
+registrable domain, or one of the deterministic flags (IP host, shortener,
+credentials, IDN, non-standard port).
+
+Long path ids, a missing `www.` and a bare domain are deliberately **not**
+treated as evidence: the adapter learned these as shortcuts from the training
+data and overreacts to legitimate video URLs such as `vkvideo.ru/...`,
+`vk.com/...` and `rutube.ru/...`. When Qwen says `phishing` without structural
+evidence, the response keeps the rule verdict and adds
+`qwen.signal_supported: false` plus a short `qwen.note`; the UI shows the Qwen
+dot as neutral. The explanation is also replaced with an honest fallback
+instead of a hallucinated story about "subdomain masking".
 
 The proxy degrades gracefully. If the Qwen container is absent, still loading
 or out of memory, `/api/v1/qwen/status` reports `available: false` and the

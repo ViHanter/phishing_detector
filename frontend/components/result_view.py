@@ -26,7 +26,8 @@ def show_result(result: dict):
     if qwen and qwen.get("available"):
         qverdict = escape(str(qwen.get("verdict", "?")))
         p = qwen.get("prob_phishing")
-        qtone = "bad" if qverdict == "phishing" else "ok"
+        note = str(qwen.get("note", ""))
+        qtone = "mute" if note else ("bad" if qverdict == "phishing" else "ok")
         p_text = f" · p={p:.4f}" if isinstance(p, (int, float)) else ""
         reason = escape(str(qwen.get("reason", "")))
         reason_text = f" — {reason}" if reason else ""
@@ -35,7 +36,7 @@ def show_result(result: dict):
             f"<strong>Qwen3.5-4B:</strong> {qverdict}{p_text}{reason_text}</div>",
             unsafe_allow_html=True,
         )
-        st.caption("Обоснование Qwen информационно; правила — главные.")
+        st.caption(escape(note) if note else "Обоснование Qwen информационно; правила — главные.")
     elif qwen and qwen.get("error"):
         st.caption(f"Qwen недоступен: {str(qwen['error'])[:120]}")
 
