@@ -1,0 +1,41 @@
+# Isolated Qwen3.5-4B URL classifier service.
+# Kept out of the main API image because torch + 4-bit kernels are large.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/tmp \
+    HF_HOME=/tmp/hf \
+    TRANSFORMERS_CACHE=/tmp/hf \
+    HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1 \
+    USE_HUB_KERNELS=NO
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10003 appuser \
+    && useradd --system --uid 10003 --gid appuser --home-dir /nonexistent --shell /usr/sbin/nologin appuser
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir torch==2.14.1 \
+    --index-url https://download.pytorch.org/whl/cu130
+
+COPY requirements-qwen-service.txt ./requirements-qwen-service.txt
+RUN pip install --no-cache-dir -r requirements-qwen-service.txt
+
+COPY llm ./llm
+
+RUN mkdir -p /app/models/Qwen3.5-4B \
+    /app/llm/url_classifier/artifacts/qwen35-4b-url-lora \
+    && chown -R 10003:10003 /app
+
+USER 10003:10003
+EXPOSE 8001
+
+CMD ["uvicorn", "llm.url_classifier.service:app", \
+     "--host", "0.0.0.0", "--port", "8001", \
+     "--workers", "1", "--limit-concurrency", "2", \
+     "--timeout-keep-alive", "5", "--no-server-header"]

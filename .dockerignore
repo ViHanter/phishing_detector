@@ -20,7 +20,8 @@ data/raw/**
 data/external/**
 data/processed/**
 
-# Large local model weights and training artifacts are not needed in the API image
+# Large local model weights and training artifacts are not baked into images.
+# docker-compose bind-mounts them into the isolated qwen-api service.
 models/
 llm/url_classifier/artifacts/
 

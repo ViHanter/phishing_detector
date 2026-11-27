@@ -10,6 +10,7 @@ from storage.database import init_db as init_history_db
 from api.routes.scan import router as scan_router
 from api.routes.health import router as health_router
 from api.routes.history import router as history_router
+from api.routes.qwen import router as qwen_router
 from api.middleware import UploadBodyLimitMiddleware
 
 app = FastAPI(
@@ -20,6 +21,7 @@ app = FastAPI(
 app.include_router(scan_router)
 app.include_router(health_router)
 app.include_router(history_router)
+app.include_router(qwen_router)
 
 # Allow multipart overhead while enforcing a hard cap on both Content-Length and
 # streamed/chunked request bodies before Starlette spools the uploaded file.

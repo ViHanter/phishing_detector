@@ -12,11 +12,13 @@ docker compose logs -f
 
 Остановка без удаления данных: `docker compose down`. SQLite-базы хранятся в именованных volumes `kb_data` и `scan_data`; `docker compose down -v` удалит их вместе с историей.
 
-Docker-профиль запускает контейнеры не от root, с read-only файловой системой, ограничениями ресурсов и без Linux capabilities. Порты публикуются только на `127.0.0.1`. Docker-сеть не является internal: если нужен запрет исходящего трафика, задайте его фаерволом хоста.
+Основные контейнеры запускаются не от root, с read-only файловой системой, ограничениями ресурсов и без Linux capabilities. Отдельный `qwen-api` использует GPU и монтирует локальные веса только для чтения. Порты публикуются только на `127.0.0.1`. Docker-сеть не является internal: если нужен запрет исходящего трафика, задайте его фаерволом хоста.
 
 - Веб-интерфейс: http://localhost:8501
 - API Swagger: http://localhost:8000/docs
 - Проверка состояния: http://localhost:8000/health
+
+Qwen3.5-4B подключён как отдельный сервис `qwen-api` (внутренний порт `8001`, наружу не публикуется). Веса и адаптер берутся из `models/Qwen3.5-4B` и `llm/url_classifier/artifacts/qwen35-4b-url-lora`; в образ они не копируются. В интерфейсе достаточно включить «Qwen-оценка URL» — прогноз появится под вердиктом. Первый запрос загружает модель и может занять несколько минут. Для CPU-only хоста уберите `gpus: all` и задайте `QWEN_4BIT=0` в `docker-compose.yml`.
 
 ### Вариант 2. Локально (Windows PowerShell)
 
@@ -35,13 +37,25 @@ $env:API_BASE_URL = "http://localhost:8000"
 streamlit run frontend/app.py
 ```
 
+Qwen-сервис локально (в третьем терминале, в venv с PyTorch из `requirements-training.txt`):
+
+```powershell
+python -m pip install -r requirements-qwen-service.txt
+$env:QWEN_SERVICE_URL = "http://localhost:8001"
+uvicorn llm.url_classifier.service:app --port 8001
+```
+
 ### API
 
 - `POST /api/v1/scan/url` — JSON `{"url":"https://example.com"}`; URL не открывается и не загружается по сети.
 - `POST /api/v1/scan/file` — multipart upload.
 - `GET /api/v1/history` — последние результаты.
+- `GET /api/v1/qwen/status` — доступность Qwen-сервиса.
+- `POST /api/v1/qwen/classify` — отдельная Qwen-оценка URL.
 - `GET /health` — состояние API.
 - `POST /analyze` — прежний endpoint для файлов, оставлен для совместимости.
+
+`POST /api/v1/scan/url` принимает также `{"url":"https://...","include_qwen":true}` — тогда в ответе появится поле `qwen`, а при прогнозе Qwen `phishing` чистый URL повысится до `suspicious` с признаком `QWEN_URL_SIGNAL`. Правила остаются главными: Qwen не может снять их срабатывание и не объявляет `phishing` самостоятельно.
 
 Максимальный размер файла по умолчанию — 10 MiB (`MAX_UPLOAD_BYTES`). История хранится отдельно в `storage/scans.sqlite3`; база знаний проекта остается в `kb/`.
 

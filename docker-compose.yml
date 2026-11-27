@@ -13,6 +13,9 @@ services:
       MAX_UPLOAD_BYTES: "10485760"
       SCAN_HISTORY_DB: /app/storage/scans.sqlite3
       ENABLE_EXPERIMENTAL_ML: "1"
+      ENABLE_QWEN: "1"
+      QWEN_SERVICE_URL: http://qwen-api:8001
+      QWEN_TIMEOUT_SECONDS: "300"
     volumes:
       - kb_data:/app/kb
       - scan_data:/app/storage
@@ -37,6 +40,46 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+  # Requires Docker Desktop GPU support. For CPU-only hosts remove `gpus: all`
+  # and set QWEN_4BIT=0; the first request will be much slower.
+  qwen-api:
+    user: "10003:10003"
+    build:
+      context: .
+      dockerfile: Dockerfile.qwen
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      HOME: /tmp
+      HF_HOME: /tmp/hf
+      TRANSFORMERS_CACHE: /tmp/hf
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      USE_HUB_KERNELS: "NO"
+      QWEN_MODEL: /app/models/Qwen3.5-4B
+      QWEN_ADAPTER: /app/llm/url_classifier/artifacts/qwen35-4b-url-lora
+      QWEN_4BIT: "1"
+    volumes:
+      - ./models/Qwen3.5-4B:/app/models/Qwen3.5-4B:ro
+      - ./llm/url_classifier/artifacts/qwen35-4b-url-lora:/app/llm/url_classifier/artifacts/qwen35-4b-url-lora:ro
+    read_only: true
+    tmpfs:
+      # Triton/bitsandbytes dlopen compiled kernels from /tmp, so noexec is not used here.
+      - /tmp:rw,nosuid,nodev,size=2g,mode=1777
+    shm_size: 2gb
+    pids_limit: 256
+    init: true
+    restart: unless-stopped
+    networks:
+      - app_net
+    gpus: all
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   phishing-frontend:
     user: "10002:10002"

@@ -97,8 +97,41 @@ python -m llm.url_classifier.classify <url1> [<url2> ...]
 ```
 
 Loads the base model in 4-bit plus the LoRA adapter. This is offline/local
-inference; it is not wired into the API by default because a 4B model is far
-too slow and memory-hungry for the request path.
+inference. The same runtime is also exposed through a dedicated service for the
+web UI (see below); the main API image itself stays small.
+
+## Web integration
+
+`docker compose up --build -d` starts a third service, `qwen-api`, on internal
+port `8001`. It is not published to the host. Locally mounted, read-only
+binds provide `models/Qwen3.5-4B` and
+`llm/url_classifier/artifacts/qwen35-4b-url-lora`; neither is copied into a
+Docker image. The service requires Docker Desktop GPU support (`gpus: all`).
+For a CPU-only host remove `gpus: all` and set `QWEN_4BIT=0`; the first request
+will be much slower.
+
+The model loads lazily on the first classification request. The first request
+can therefore take several minutes; subsequent requests reuse the loaded model.
+`POST /qwen/warmup` can preload it explicitly.
+
+Endpoints:
+
+- Qwen service: `GET /health`, `POST /classify`, `POST /warmup`.
+- Main API proxy: `GET /api/v1/qwen/status`, `POST /api/v1/qwen/classify`.
+- Combined scan: `POST /api/v1/scan/url` with
+  `{"url":"https://...","include_qwen":true}` adds a `qwen` field to the
+  response.
+
+In the Streamlit sidebar the checkbox **Qwen-оценка URL** is enabled only when
+`GET /api/v1/qwen/status` reports `available: true`. The result page shows a
+single compact Qwen line under the main verdict. Rules remain authoritative:
+Qwen never clears a rule match and never independently changes the final
+verdict to `phishing`. When the rules say `clean` and Qwen says `phishing`, the
+final verdict becomes `suspicious` with reason `QWEN_URL_SIGNAL`.
+
+The proxy degrades gracefully. If the Qwen container is absent, still loading
+or out of memory, `/api/v1/qwen/status` reports `available: false` and the
+scan response still contains the normal rule-based verdict.
 
 ## Results
 
