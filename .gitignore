@@ -11,7 +11,8 @@ data/raw/*
 data/external/*
 !data/raw/.gitkeep
 !data/external/.gitkeep
-/frontend/.streamlit/
+/frontend/.streamlit/*
+!/frontend/.streamlit/config.toml
 /frontend/__pycache__/
 /storage/*.sqlite3
 data/processed/*.csv

@@ -1,0 +1,15 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+# Hides Deploy, the main menu and the theme selector when no menu items are set.
+toolbarMode = "minimal"
+showErrorDetails = false
+
+[theme]
+base = "light"
+font = "sans serif"
+primaryColor = "#2563EB"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F7FB"
+textColor = "#1F2937"

@@ -6,9 +6,52 @@ from components.scan_form import scan_url, scan_file
 from components.result_view import show_result
 from components.history_view import show_history
 
-st.set_page_config(page_title="Phishing Detector", page_icon="🛡️", layout="centered")
-st.title("🛡️ Phishing Detector")
-st.write("Статическая проверка URL и файлов на признаки фишинга. Ссылки не открываются.")
+st.set_option("client.toolbarMode", "minimal")
+st.set_page_config(
+    page_title="Phishing Detector",
+    page_icon="static/favicon.svg",
+    layout="centered",
+)
+
+APP_CSS = """
+<style>
+  #stDeployButton,
+  [data-testid="stToolbar"],
+  [data-testid="stMainMenu"],
+  [data-testid="stDecoration"] { display: none !important; }
+
+  .block-container { padding-top: 2.25rem; padding-bottom: 3rem; max-width: 820px; }
+  .app-title { font-size: 2rem; font-weight: 650; letter-spacing: -0.025em; margin: 0 0 0.15rem; }
+  [data-testid="stCaptionContainer"] p { color: #64748B; }
+
+  [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] {
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.06);
+    padding: 0.25rem 0.35rem;
+  }
+  [data-testid="stTabs"] [role="tab"] { font-weight: 600; }
+  [data-testid="stTabs"] [aria-selected="true"] { box-shadow: inset 0 -2px 0 #2563EB; }
+  .stButton button[kind="primary"] {
+    border-radius: 8px;
+    padding: 0.5rem 1.25rem;
+    background-color: #2563EB !important;
+    color: #FFFFFF !important;
+  }
+  .stTextInput input { border-radius: 8px; }
+  section[data-testid="stSidebar"] { border-right: 1px solid #E2E8F0; }
+
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 0.55rem; vertical-align: middle; }
+  .dot.bad { background: #DC2626; }
+  .dot.warn { background: #D97706; }
+  .dot.ok { background: #16A34A; }
+  .dot.mute { background: #94A3B8; }
+  .qwen-line { margin-top: 0.75rem; }
+</style>
+"""
+st.markdown(APP_CSS, unsafe_allow_html=True)
+st.markdown('<div class="app-title">Phishing Detector</div>', unsafe_allow_html=True)
+st.caption("Статическая проверка URL и файлов на признаки фишинга. Ссылки не открываются.")
 
 
 @st.cache_data(ttl=30)
@@ -28,7 +71,7 @@ api_ok = False
 try:
     health_data = get_json(f"{api_base}/health")
     api_ok = True
-    st.sidebar.success("API доступен")
+    st.sidebar.caption("API доступен")
 except requests.RequestException:
     st.sidebar.error("API недоступен")
 
@@ -44,10 +87,9 @@ if api_ok:
         qwen_available = bool(qwen_data.get("available"))
     except requests.RequestException:
         qwen_available = False
-    if qwen_available:
-        st.sidebar.success("Qwen3.5-4B доступен")
-    else:
-        st.sidebar.caption("Qwen3.5-4B недоступен")
+    st.sidebar.caption(
+        "Qwen3.5-4B доступен" if qwen_available else "Qwen3.5-4B недоступен"
+    )
 
 use_qwen = st.sidebar.checkbox(
     "Qwen-оценка URL",
