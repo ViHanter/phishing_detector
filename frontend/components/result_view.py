@@ -16,7 +16,7 @@ def show_result(result: dict):
 
     with st.container(border=True):
         st.markdown(
-            f'<span class="dot {tone}"></span><strong>{label}</strong>',
+            f'<div class="verdict-line"><span class="dot {tone}"></span><strong>{label}</strong></div>',
             unsafe_allow_html=True,
         )
         sha = result.get("sha256", "")

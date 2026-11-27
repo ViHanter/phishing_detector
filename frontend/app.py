@@ -20,33 +20,74 @@ APP_CSS = """
   [data-testid="stMainMenu"],
   [data-testid="stDecoration"] { display: none !important; }
 
-  .block-container { padding-top: 2.25rem; padding-bottom: 3rem; max-width: 820px; }
-  .app-title { font-size: 2rem; font-weight: 650; letter-spacing: -0.025em; margin: 0 0 0.15rem; }
-  [data-testid="stCaptionContainer"] p { color: #64748B; }
+  .block-container {
+    padding-top: 2.5rem;
+    padding-bottom: 3rem;
+    max-width: 880px;
+    font-size: 1.0625rem;
+  }
+  .app-title {
+    font-size: 2.35rem;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    margin: 0 0 0.25rem;
+  }
+
+  [data-testid="stMarkdownContainer"] p,
+  [data-testid="stMarkdownContainer"] li {
+    font-size: 1.0625rem !important;
+    line-height: 1.55 !important;
+  }
+  [data-testid="stCaptionContainer"] p,
+  [data-testid="stCaptionContainer"] {
+    font-size: 1rem !important;
+    line-height: 1.5 !important;
+    color: #94A3B8 !important;
+  }
 
   [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] {
-    border: 1px solid #E2E8F0 !important;
+    border: 1px solid #334155 !important;
     border-radius: 14px !important;
-    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.06);
-    padding: 0.25rem 0.35rem;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+    padding: 0.4rem 0.5rem;
   }
-  [data-testid="stTabs"] [role="tab"] { font-weight: 600; }
-  [data-testid="stTabs"] [aria-selected="true"] { box-shadow: inset 0 -2px 0 #2563EB; }
-  .stButton button[kind="primary"] {
+  [data-testid="stTabs"] [role="tab"] {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    padding: 0.75rem 0.25rem;
+  }
+  [data-testid="stTabs"] [aria-selected="true"] { box-shadow: inset 0 -2px 0 #60A5FA; }
+
+  .stButton button {
+    font-size: 1.0625rem !important;
+    min-height: 46px;
     border-radius: 8px;
-    padding: 0.5rem 1.25rem;
-    background-color: #2563EB !important;
+  }
+  .stButton button[kind="primary"] {
+    background-color: #3B82F6 !important;
     color: #FFFFFF !important;
   }
-  .stTextInput input { border-radius: 8px; }
-  section[data-testid="stSidebar"] { border-right: 1px solid #E2E8F0; }
+  input[data-testid="stTextInputField"] {
+    font-size: 1.0625rem !important;
+    min-height: 44px;
+    border-radius: 8px;
+  }
+  [data-testid="stTextInput"] label,
+  [data-testid="stFileUploader"] label,
+  [data-testid="stCheckbox"] label,
+  section[data-testid="stSidebar"] label { font-size: 1rem !important; }
+  [data-testid="stExpander"] summary { font-size: 1.0625rem; }
+  section[data-testid="stSidebar"] { border-right: 1px solid #334155; }
+  section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { font-size: 1rem !important; }
 
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 0.55rem; vertical-align: middle; }
-  .dot.bad { background: #DC2626; }
-  .dot.warn { background: #D97706; }
-  .dot.ok { background: #16A34A; }
+  .verdict-line strong { font-size: 1.3rem; letter-spacing: -0.01em; }
+  .qwen-line { margin-top: 0.85rem; font-size: 1.0625rem; }
+
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.55rem; vertical-align: middle; }
+  .dot.bad { background: #F87171; }
+  .dot.warn { background: #FBBF24; }
+  .dot.ok { background: #4ADE80; }
   .dot.mute { background: #94A3B8; }
-  .qwen-line { margin-top: 0.75rem; }
 </style>
 """
 st.markdown(APP_CSS, unsafe_allow_html=True)
