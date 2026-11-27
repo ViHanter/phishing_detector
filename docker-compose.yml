@@ -30,7 +30,7 @@ services:
     init: true
     restart: unless-stopped
     networks:
-      - app_internal
+      - app_net
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
       interval: 20s
@@ -67,7 +67,7 @@ services:
       phishing-api:
         condition: service_healthy
     networks:
-      - app_internal
+      - app_net
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3).read()"]
       interval: 20s
@@ -76,9 +76,8 @@ services:
       start_period: 20s
 
 networks:
-  app_internal:
+  app_net:
     driver: bridge
-    internal: true
 
 volumes:
   kb_data:

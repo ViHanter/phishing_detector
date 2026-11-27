@@ -12,7 +12,7 @@ docker compose logs -f
 
 Остановка без удаления данных: `docker compose down`. SQLite-базы хранятся в именованных volumes `kb_data` и `scan_data`; `docker compose down -v` удалит их вместе с историей.
 
-Docker-профиль запускает контейнеры не от root, с read-only файловой системой, ограничениями ресурсов, без Linux capabilities и без исходящего доступа в интернет. Порты доступны только на localhost.
+Docker-профиль запускает контейнеры не от root, с read-only файловой системой, ограничениями ресурсов и без Linux capabilities. Порты публикуются только на `127.0.0.1`. Docker-сеть не является internal: если нужен запрет исходящего трафика, задайте его фаерволом хоста.
 
 - Веб-интерфейс: http://localhost:8501
 - API Swagger: http://localhost:8000/docs
