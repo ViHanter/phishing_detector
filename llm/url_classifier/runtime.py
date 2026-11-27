@@ -1,11 +1,89 @@
 """Load a Qwen3.5-4B URL classifier (base + optional LoRA adapter) and predict."""
 from __future__ import annotations
 
+import contextlib
+import re
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from llm.url_classifier.train_qwen_url import DEFAULT_MODEL
 
 LABEL_NAMES = {0: "safe", 1: "phishing"}
+
+EXPLAIN_SYSTEM_PROMPT = (
+    "Ты объясняешь решение классификатора URL. Используй только перечисленные факты. "
+    "Для класса phishing укажи 1-2 факта, которые выглядят нетипично или похожи на "
+    "маскировку: поддомены, токены входа, длинные идентификаторы, дефисы, query. "
+    "Для класса safe укажи 1-2 факта, говорящих за обычную структуру: короткий путь, "
+    "отсутствие подозрительных токенов, бренд-токен в хосте, www. "
+    "Не выдумывай подделку бренда. Если подходящих фактов действительно нет, скажи, "
+    "что решение основано на статистике структуры URL. Одно короткое предложение на русском."
+)
+
+BRAND_TOKENS = (
+    "sber", "sberbank", "google", "github", "amazon", "apple", "microsoft",
+    "paypal", "facebook", "instagram", "linkedin", "netflix", "spotify",
+    "youtube", "wikipedia", "telegram", "whatsapp",
+)
+
+SUSPICIOUS_TOKENS = (
+    "login", "signin", "secure", "verify", "account", "pay", "auth",
+    "recovery", "confirm", "reset",
+)
+
+
+def _url_facts(url: str) -> str:
+    """Structural facts used to ground Qwen's explanation in the actual URL."""
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    labels = [label for label in host.split(".") if label]
+    if len(labels) > 2:
+        registered = ".".join(labels[-2:])
+        subdomains = labels[:-2]
+    else:
+        registered = host
+        subdomains = []
+
+    path_segments = [segment for segment in parsed.path.split("/") if segment]
+    long_ids = [
+        segment for segment in path_segments
+        if len(segment) >= 10 and any(char.isdigit() for char in segment)
+    ]
+    brand_hits = [brand for brand in BRAND_TOKENS if any(brand in label for label in labels)]
+    suspicious_hits = [
+        token for token in SUSPICIOUS_TOKENS
+        if any(token in label for label in labels + path_segments)
+    ]
+    query_keys = [part.split("=", 1)[0] for part in parsed.query.split("&") if part]
+
+    facts = [
+        f"registrable domain: {registered or 'none'}",
+        f"subdomains: {', '.join(subdomains) if subdomains else 'none'}",
+        f"www: {'yes' if host.startswith('www.') else 'no'}",
+        f"path: {parsed.path[:100] or '/'}",
+        f"path segments: {len(path_segments)}",
+        f"hyphens in registrable domain: {registered.count('-')}",
+        f"brand tokens in host: {', '.join(brand_hits) if brand_hits else 'none'}",
+        f"login/secure-like tokens: {', '.join(suspicious_hits) if suspicious_hits else 'none'}",
+        f"long alphanumeric ids in path: {len(long_ids)}",
+        f"query params: {', '.join(query_keys) if query_keys else 'none'}",
+    ]
+    return "\n".join("- " + fact for fact in facts)
+
+
+def _clean_reason(text: object) -> str:
+    """Keep one short sentence, safe to render in HTML."""
+    value = " ".join(str(text).split())
+    for prefix in ("Объяснение:", "Ответ:", "Reason:"):
+        if value.startswith(prefix):
+            value = value[len(prefix):].strip()
+    value = value.strip('"').strip()
+    match = re.match(r"^.+?[.!?](?=\s|$)", value)
+    if match:
+        value = match.group(0)
+    if len(value) > 180:
+        value = value[:180].rsplit(" ", 1)[0].rstrip(" ,;:-") + "…"
+    return value
 
 
 class UrlClassifier:
@@ -48,7 +126,54 @@ class UrlClassifier:
 
         self.label_ids = label_token_ids(self.tokenizer, self.max_url_chars)
 
-    def predict(self, urls: list[str], batch_size: int = 8) -> list[dict]:
+    def explain(self, url: str, verdict: str, probability: float) -> str:
+        """Generate a short Russian rationale with the base Qwen model.
+
+        The LoRA adapter is disabled for this pass: it was trained to emit only
+        the label token, so letting it continue generation produces degenerate
+        text. The classification itself still uses the adapter.
+        """
+        messages = [
+            {"role": "system", "content": EXPLAIN_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    f"URL: {url[:self.max_url_chars]}\n"
+                    f"Класс: {verdict}\n"
+                    f"Факты:\n{_url_facts(url)}\n"
+                    "Объяснение:"
+                ),
+            },
+        ]
+        try:
+            prompt = self.tokenizer.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
+            )
+        except TypeError:
+            prompt = self.tokenizer.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=True
+            )
+        enc = self.tokenizer(
+            prompt, return_tensors="pt", add_special_tokens=False
+        ).to(self.device)
+
+        disable_adapter = getattr(self.model, "disable_adapter", None)
+        adapter_context = (
+            disable_adapter() if callable(disable_adapter) else contextlib.nullcontext()
+        )
+        with self.torch.no_grad(), adapter_context:
+            output = self.model.generate(
+                **enc,
+                max_new_tokens=48,
+                do_sample=False,
+                pad_token_id=self.tokenizer.eos_token_id,
+                eos_token_id=self.tokenizer.eos_token_id,
+                use_cache=True,
+            )
+        new_tokens = output[0][enc["input_ids"].shape[1]:]
+        return _clean_reason(self.tokenizer.decode(new_tokens, skip_special_tokens=True))
+
+    def predict(self, urls: list[str], batch_size: int = 8, explain: bool = False) -> list[dict]:
         from llm.url_classifier.train_qwen_url import build_prompt
 
         results: list[dict] = []
@@ -68,12 +193,16 @@ class UrlClassifier:
                 row = logits[i, int(last[i]), :]
                 p_phish = self.torch.softmax(row[[phish_id, safe_id]].float(), dim=-1)[0].item()
                 label = 1 if p_phish >= 0.5 else 0
-                results.append(
-                    {
-                        "url": url,
-                        "label": label,
-                        "verdict": LABEL_NAMES[label],
-                        "prob_phishing": round(p_phish, 6),
-                    }
-                )
+                item = {
+                    "url": url,
+                    "label": label,
+                    "verdict": LABEL_NAMES[label],
+                    "prob_phishing": round(p_phish, 6),
+                }
+                if explain:
+                    try:
+                        item["reason"] = self.explain(url, LABEL_NAMES[label], p_phish)
+                    except Exception:  # noqa: BLE001 - explanation must not break classification
+                        item["reason"] = ""
+                results.append(item)
         return results

@@ -104,7 +104,7 @@ def classify(payload: UrlRequest) -> dict:
         )
     classifier = _get_classifier()
     with _infer_lock:
-        return classifier.predict([payload.url])[0]
+        return classifier.predict([payload.url], explain=True)[0]
 
 
 @app.post("/warmup")

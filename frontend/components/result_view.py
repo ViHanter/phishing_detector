@@ -28,12 +28,14 @@ def show_result(result: dict):
         p = qwen.get("prob_phishing")
         qtone = "bad" if qverdict == "phishing" else "ok"
         p_text = f" · p={p:.4f}" if isinstance(p, (int, float)) else ""
+        reason = escape(str(qwen.get("reason", "")))
+        reason_text = f" — {reason}" if reason else ""
         st.markdown(
             f'<div class="qwen-line"><span class="dot {qtone}"></span>'
-            f"<strong>Qwen3.5-4B:</strong> {qverdict}{p_text}</div>",
+            f"<strong>Qwen3.5-4B:</strong> {qverdict}{p_text}{reason_text}</div>",
             unsafe_allow_html=True,
         )
-        st.caption("Может повысить чистый вердикт до подозрительного; правила — главные.")
+        st.caption("Обоснование Qwen информационно; правила — главные.")
     elif qwen and qwen.get("error"):
         st.caption(f"Qwen недоступен: {str(qwen['error'])[:120]}")
 
