@@ -1,0 +1,17 @@
+# Training-only dependencies for the Qwen3.5-4B URL classifier.
+# Kept out of requirements.txt so the API image stays small.
+#
+# Install CUDA PyTorch first (the tag must match the driver; cu130 works with
+# the CUDA 13.x driver on this machine):
+#   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130
+# Then:
+#   pip install -r requirements-training.txt
+
+transformers>=4.57
+peft>=0.14
+accelerate>=1.0
+bitsandbytes>=0.45
+scikit-learn>=1.4
+pandas>=2.1
+tldextract>=5.1
+huggingface_hub>=0.30
