@@ -4,8 +4,11 @@ from dataclasses import asdict
 from parsers.url_parser import parse_url
 from .schemas import AnalysisResult, Reason
 from .dispatcher import detect_and_parse
+from .logger import logger
+from .config import ENABLE_EXPERIMENTAL_ML
+from .verdict_fusion import fuse_verdicts
 
-URL_SUSPICIOUS_FLAGS = ("is_ip_host", "shortener", "has_credentials", "is_idn")
+URL_SUSPICIOUS_FLAGS = ("is_ip_host", "shortener", "has_credentials", "is_idn", "non_standard_port")
 
 def qr_reasons(obj_type: str, features) -> list[Reason]:
     reasons = []
@@ -29,6 +32,9 @@ def evaluate_reasons(obj_type: str, f) -> list[Reason]:
     if obj_type in ("url", "html"):
         if getattr(f, "is_ip_host", False): reasons.append(Reason("URL_IP_HOST", "suspicious"))
         if getattr(f, "shortener", ""): reasons.append(Reason("URL_SHORTENER", "suspicious"))
+        if getattr(f, "has_credentials", False): reasons.append(Reason("URL_CREDENTIALS", "suspicious"))
+        if getattr(f, "is_idn", False): reasons.append(Reason("URL_IDN", "suspicious"))
+        if getattr(f, "non_standard_port", False): reasons.append(Reason("URL_PORT", "suspicious"))
 
     if obj_type == "js" and getattr(f, "looks_obfuscated", False):
         reasons.append(Reason("SUSPICIOUS_JS", "suspicious"))
@@ -73,8 +79,12 @@ def analyze_object(data: bytes, filename: str = "", base_url: str = "") -> Analy
     # 1. Пытаемся определить тип и распарсить
     try:
         obj_type, features, errors = detect_and_parse(data, filename, base_url)
+        # Защита на случай, если парсер вернул None вместо списка ошибок
+        if not isinstance(errors, list):
+            errors = []
     except Exception as e:
         # Если парсер упал — возвращаем ошибку, но не роняем программу
+        logger.error(f"Критическая ошибка парсинга файла {filename}: {str(e)}")
         return AnalysisResult(
             sha256=hashlib.sha256(data).hexdigest() if data else "",
             type="unknown",
@@ -92,17 +102,41 @@ def analyze_object(data: bytes, filename: str = "", base_url: str = "") -> Analy
     except Exception as e:
         reasons = []
         errors.append(f"reason_evaluation_error: {str(e)}")
+        logger.error(f"Ошибка оценки правил для {filename}: {str(e)}")
     
-    # 4. Выносим вердикт
-    verdict = "unknown"
-    if any(r.level == "phishing" for r in reasons): 
-        verdict = "phishing"
-    elif any(r.level == "suspicious" for r in reasons): 
-        verdict = "suspicious"
-    elif not errors: 
-        verdict = "clean"
+    # 4. Базовый вердикт по детерминированным правилам.
+    rule_verdict = "unknown"
+    if any(r.level == "phishing" for r in reasons):
+        rule_verdict = "phishing"
+    elif any(r.level == "suspicious" for r in reasons):
+        rule_verdict = "suspicious"
+    elif not errors:
+        rule_verdict = "clean"
 
-    # 5. Возвращаем результат
+    # 5. Дополнительный URL-only ML. Правила остаются авторитетными; ML может только повысить подозрительность.
+    ml_verdict = None
+    if ENABLE_EXPERIMENTAL_ML and obj_type == "url" and not errors:
+        try:
+            from ml.model_registry import predict_url_features
+            ml_result = predict_url_features(asdict(features))
+            if ml_result is not None:
+                ml_verdict = ml_result["verdict"]
+                if ml_verdict == "phishing" and rule_verdict == "clean":
+                    reasons.append(Reason("ML_URL_SIGNAL", "suspicious",
+                                          f"url_model_probability={ml_result['probability']:.4f}"))
+        except Exception as e:
+            errors.append(f"url_ml_error: {e}")
+
+    verdict = fuse_verdicts(rule_verdict, ml_verdict, ENABLE_EXPERIMENTAL_ML)
+    if errors and verdict == "clean":
+        verdict = "unknown"
+
+    # 5. Логируем результат
+    logger.info(f"Файл: {filename or 'unknown'} | Тип: {obj_type} | Вердикт: {verdict} | Причины: {[r.code for r in reasons]}")
+    if errors:
+        logger.warning(f"Ошибки при обработке {filename}: {errors}")
+
+    # 6. Возвращаем результат
     return AnalysisResult(
         sha256=sha256,
         type=obj_type,

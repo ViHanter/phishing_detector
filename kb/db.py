@@ -1,6 +1,7 @@
 import sqlite3
 import json
 from pathlib import Path
+import hashlib
 
 DB_PATH = Path(__file__).parent / "phishing.db"
 
@@ -29,7 +30,7 @@ def init_db():
         """)
 
 def save_result(result_dict: dict, dom_hash: str = ""):
-    init_db()
+    # База должна быть уже инициализирована при старте
     campaign_id = None
     
     # Если есть DOM-хеш, ищем или создаем кампанию
@@ -39,7 +40,6 @@ def save_result(result_dict: dict, dom_hash: str = ""):
             if row:
                 campaign_id = row["id"]
             else:
-                import hashlib
                 campaign_id = hashlib.sha256(dom_hash.encode()).hexdigest()[:16]
                 conn.execute("INSERT INTO campaigns (id, dom_hash) VALUES (?, ?)", (campaign_id, dom_hash))
                 conn.commit()

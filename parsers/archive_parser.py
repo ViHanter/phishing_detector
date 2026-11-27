@@ -11,7 +11,9 @@ from .qr_parser import parse_qr
 
 MAX_NAMES = 200  # признак: не храним тысячи путей, урезаем с флагом
 MAX_IMAGES_FOR_QR = 10  # признак: qr ищем первые картинки, не всё подряд
-MAX_IMAGE_BYTES = 5_000_000  # признак: картинки крупнее не извлекаем
+MAX_IMAGE_BYTES = 5_000_000  # картинки крупнее не извлекаем
+MAX_ARCHIVE_ENTRIES = 10_000
+MAX_QR_TOTAL_BYTES = 20_000_000
 
 IMAGE_NAMES_RE = re.compile(r"\.(png|jpe?g|gif|bmp|tiff?)$", re.IGNORECASE)
 NESTED_ARCHIVE_RE = re.compile(r"\.(zip|7z|rar|tar|gz|tgz|bz2|xz)$", re.IGNORECASE)
@@ -51,8 +53,11 @@ def _scan_names(f: ArchiveFeatures, names: list[str]) -> None:
     for name in names:
         if NESTED_ARCHIVE_RE.search(name):
             f.has_nested_archives = True
-        # признак: path traversal - распаковка вывалит файлы мимо папки
-        if name.startswith(("/", "../")) or "/../" in name or "\\" in name:
+        # Normalize both POSIX and Windows separators before checking traversal.
+        normalized = name.replace("\\", "/")
+        parts = normalized.split("/")
+        drive_prefix = len(parts[0]) >= 2 and parts[0][1] == ":"
+        if normalized.startswith("/") or drive_prefix or ".." in parts:
             f.has_path_traversal = True
 
         if len(f.file_names) < MAX_NAMES:
@@ -72,6 +77,9 @@ def _scan_zip(data: bytes, f: ArchiveFeatures) -> None:
 
     f.format = "zip"
     f.entry_count = len(infos)
+    if f.entry_count > MAX_ARCHIVE_ENTRIES:
+        f.errors.append(f"archive entry limit exceeded: {f.entry_count}")
+        return
 
     for info in infos:
         if info.is_dir():
@@ -83,17 +91,25 @@ def _scan_zip(data: bytes, f: ArchiveFeatures) -> None:
 
     # признак: qr-коды внутри картинок архива (реюз qr_parser)
     image_count = 0
+    qr_bytes_total = 0
     for info in infos:
-        if image_count >= MAX_IMAGES_FOR_QR:
+        if image_count >= MAX_IMAGES_FOR_QR or qr_bytes_total >= MAX_QR_TOTAL_BYTES:
             break
         if info.is_dir() or info.file_size > MAX_IMAGE_BYTES:
             continue
         if not IMAGE_NAMES_RE.search(info.filename):
             continue
 
+        if qr_bytes_total + info.file_size > MAX_QR_TOTAL_BYTES:
+            continue
         image_count += 1
         try:
-            qr_features = parse_qr(archive.read(info))
+            image_data = archive.read(info)
+            if len(image_data) > MAX_IMAGE_BYTES:
+                f.errors.append(f"archive image size limit exceeded: {info.filename}")
+                continue
+            qr_bytes_total += len(image_data)
+            qr_features = parse_qr(image_data)
             f.qr_codes.extend(qr_features.codes)
         except Exception as e:
             f.errors.append(f"qr from entry error {info.filename}: {e}")
@@ -110,18 +126,24 @@ def _scan_sevenz(data: bytes, f: ArchiveFeatures) -> None:
 
     f.format = "7z"
     f.entry_count = len(entries)
+    if f.entry_count > MAX_ARCHIVE_ENTRIES:
+        f.errors.append(f"archive entry limit exceeded: {f.entry_count}")
+        return
 
     image_targets: list[str] = []
+    selected_image_bytes = 0
     for entry in entries:
         f.total_uncompressed += entry.uncompressed
 
         f.total_compressed = len(data)
 
         # признак: qr ищем в небольших картинках
-        if entry.uncompressed <= MAX_IMAGE_BYTES and IMAGE_NAMES_RE.search(
-            entry.filename
-        ):
+        if (entry.uncompressed <= MAX_IMAGE_BYTES
+                and IMAGE_NAMES_RE.search(entry.filename)
+                and len(image_targets) < MAX_IMAGES_FOR_QR
+                and selected_image_bytes + entry.uncompressed <= MAX_IMAGE_BYTES):
             image_targets.append(entry.filename)
+            selected_image_bytes += entry.uncompressed
 
     _scan_names(f, [entry.filename for entry in entries])
 
@@ -165,6 +187,9 @@ def _scan_rar(data: bytes, f: ArchiveFeatures) -> None:
 
     f.format = "rar"
     f.entry_count = len(infos)
+    if f.entry_count > MAX_ARCHIVE_ENTRIES:
+        f.errors.append(f"archive entry limit exceeded: {f.entry_count}")
+        return
 
     for info in infos:
         f.total_uncompressed += info.file_size
@@ -172,15 +197,25 @@ def _scan_rar(data: bytes, f: ArchiveFeatures) -> None:
 
     _scan_names(f, [info.filename for info in infos])
 
-    image_infos = [
-        info
-        for info in infos
-        if info.file_size <= MAX_IMAGE_BYTES and IMAGE_NAMES_RE.search(info.filename)
-    ][:MAX_IMAGES_FOR_QR]
+    image_infos = []
+    selected_image_bytes = 0
+    for info in infos:
+        if len(image_infos) >= MAX_IMAGES_FOR_QR:
+            break
+        if info.file_size > MAX_IMAGE_BYTES or not IMAGE_NAMES_RE.search(info.filename):
+            continue
+        if selected_image_bytes + info.file_size > MAX_IMAGE_BYTES:
+            continue
+        image_infos.append(info)
+        selected_image_bytes += info.file_size
 
     for info in image_infos:
         try:
-            qr_features = parse_qr(archive.read(info))
+            image_data = archive.read(info)
+            if len(image_data) > MAX_IMAGE_BYTES:
+                f.errors.append(f"archive image size limit exceeded: {info.filename}")
+                continue
+            qr_features = parse_qr(image_data)
             f.qr_codes.extend(qr_features.codes)
         except Exception as e:
             f.errors.append(f"rar extract error {info.filename}: {e}")

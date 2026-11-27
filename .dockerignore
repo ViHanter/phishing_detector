@@ -1,0 +1,27 @@
+# Local environments and VCS
+.git
+.venv
+venv
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Runtime databases/logs and downloaded datasets
+storage/*.sqlite3
+app.log
+*.log
+data/raw/**
+data/external/**
+data/processed/**
+
+# Test artifacts and editor files
+.vscode
+.idea
+.DS_Store
+Thumbs.db

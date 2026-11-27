@@ -1,0 +1,6 @@
+{
+  "version": "1.0",
+  "scope": "url-only runtime features",
+  "features": ["is_ip_host", "is_idn", "shortener", "has_credentials", "non_standard_port", "url_length", "subdomain_count", "path_depth"],
+  "note": "The current bundled classifier was trained on small synthetic mixed-object examples and is not validated for production URL classification."
+}

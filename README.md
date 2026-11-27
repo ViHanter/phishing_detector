@@ -1,3 +1,70 @@
+# Phishing Intelligence Pipeline — MVP
+
+## Быстрый запуск (API + веб-интерфейс)
+
+### Вариант 1. Docker Compose
+
+```powershell
+docker compose up --build -d
+docker compose ps
+docker compose logs -f
+```
+
+Остановка без удаления данных: `docker compose down`. SQLite-базы хранятся в именованных volumes `kb_data` и `scan_data`; `docker compose down -v` удалит их вместе с историей.
+
+Docker-профиль запускает контейнеры не от root, с read-only файловой системой, ограничениями ресурсов, без Linux capabilities и без исходящего доступа в интернет. Порты доступны только на localhost.
+
+- Веб-интерфейс: http://localhost:8501
+- API Swagger: http://localhost:8000/docs
+- Проверка состояния: http://localhost:8000/health
+
+### Вариант 2. Локально (Windows PowerShell)
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+uvicorn api.main:app --reload
+```
+
+Во втором терминале:
+
+```powershell
+python -m pip install -r frontend/requirements.txt
+$env:API_BASE_URL = "http://localhost:8000"
+streamlit run frontend/app.py
+```
+
+### API
+
+- `POST /api/v1/scan/url` — JSON `{"url":"https://example.com"}`; URL не открывается и не загружается по сети.
+- `POST /api/v1/scan/file` — multipart upload.
+- `GET /api/v1/history` — последние результаты.
+- `GET /health` — состояние API.
+- `POST /analyze` — прежний endpoint для файлов, оставлен для совместимости.
+
+Максимальный размер файла по умолчанию — 10 MiB (`MAX_UPLOAD_BYTES`). История хранится отдельно в `storage/scans.sqlite3`; база знаний проекта остается в `kb/`.
+
+## Датасет и ML
+
+Добавлен воспроизводимый загрузчик открытого **PhiUSIIL Phishing URL (Website)** из UCI Machine Learning Repository (235 795 размеченных URL в исходной версии, CC BY 4.0). Сырые URL используются для пересчёта только тех восьми признаков, которые приложение умеет вычислять локально. Готовые признаки из HTML/страниц UCI намеренно не используются: приложение не загружает проверяемые сайты.
+
+В корне проекта выполните:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m scripts.download_phiusiil
+python -m scripts.train_real_model data/processed/phiusiil_url_features.csv --max-fpr 0.01
+```
+
+Загрузчик сохраняет CSV и provenance-файл с лицензией, цитированием, количеством классов и SHA-256. Оригинальный датасет не включён в git-архив: он загружается из UCI по команде. Метки нормализуются в проектный формат: `0` — легитимный URL, `1` — фишинговый URL. Обучение использует разбиение по регистрируемому домену (домены не пересекаются между train/validation/test), порог выбирается только на validation, а итоговые метрики считаются на отложенном test.
+
+После успешного обучения API автоматически подхватит `ml/models/url_model_real.pkl`. ML включён по умолчанию, но если модель ещё не обучена, приложение продолжает работать на детерминированных правилах без ошибки. ML может повысить чистый URL до «подозрительного», но не может самостоятельно объявить объект фишингом или снять срабатывание правила. Статус модели виден в боковой панели интерфейса и `/health`.
+
+Подробности, происхождение данных и ограничения: [docs/dataset-and-model.md](docs/dataset-and-model.md). Архитектура: [docs/architecture.md](docs/architecture.md). Меры безопасности Docker: [docs/security.md](docs/security.md). Статус тестирования: [docs/test-report.md](docs/test-report.md).
+
+---
+
 # Phishing Intelligence Pipeline — parsers
 
 Парсеры-экстракторы признаков фишинговых объектов (роль: веб-контент и вложения).
@@ -300,8 +367,10 @@ http://localhost:11434/v1 — какой угодно OpenAI-совместим�
       python3 -m llm.finetune.train_lora --base Qwen/Qwen2.5-3B-Instruct
   Результат — LoRA-адаптер в llm/finetune/out_lora (vLLM/ollama можно подключить
   как модель и к generate_rules и к explain через LLM_BASE_URL/LLM_MODEL).
-  Без использования: генерации правил финтуна под наборы reason-кодов — той же
-  командой export_dataset с режимом rules (TODO).
+  Экспорт обучающих примеров для генерации правил не включён: для него нет
+  независимой проверенной целевой разметки; правила генерируются отдельным
+  валидируемым workflow `llm.generate_rules`, а не из автоматически созданных
+  псевдоответов.
 
 ## Лицензии
 Список сокращателей — PeterDaveHello/url-shorteners, CC-BY-SA-4.0 (аттрибуция

@@ -4,3 +4,15 @@ __pycache__/
 .venv/
 
 .pytest_cache/
+
+.env
+*.sqlite3
+data/raw/*
+data/external/*
+!data/raw/.gitkeep
+!data/external/.gitkeep
+/frontend/.streamlit/
+/frontend/__pycache__/
+/storage/*.sqlite3
+data/processed/*.csv
+data/processed/*.metadata.json

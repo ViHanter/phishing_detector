@@ -6,7 +6,7 @@
       "id": "rule_url_ip_host",
       "description": "URL указывает напрямую на IP-адрес",
       "condition": "URL_IP_HOST == true",
-      "verdict": "suspect",
+      "verdict": "suspicious",
       "reason": "ip_instead_of_domain",
       "weight": 0.8
     },
@@ -14,7 +14,7 @@
       "id": "rule_url_shortener",
       "description": "URL — домен сокращателя ссылок",
       "condition": "URL_SHORTENER == true",
-      "verdict": "suspect",
+      "verdict": "suspicious",
       "reason": "url_shortener",
       "weight": 0.8
     },
@@ -22,7 +22,7 @@
       "id": "rule_url_credentials",
       "description": "Логин/пароль прямо в URL",
       "condition": "URL_CREDENTIALS == true",
-      "verdict": "suspect",
+      "verdict": "suspicious",
       "reason": "credentials_in_url",
       "weight": 0.8
     },
@@ -30,7 +30,7 @@
       "id": "rule_url_idn",
       "description": "Punycode/IDN в домене (визуальные двойники)",
       "condition": "URL_IDN == true",
-      "verdict": "suspect",
+      "verdict": "suspicious",
       "reason": "idn_characters",
       "weight": 0.8
     },
@@ -38,7 +38,7 @@
       "id": "rule_url_port",
       "description": "Нестандартный порт в URL",
       "condition": "URL_PORT == true",
-      "verdict": "suspect",
+      "verdict": "suspicious",
       "reason": "non_standard_port",
       "weight": 0.6
     },

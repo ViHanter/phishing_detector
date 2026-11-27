@@ -1,4 +1,4 @@
-﻿version: "0.1"
+version: "0.1"
 codes:
   - id: URL_IP_HOST
     meaning: "Хост — IP-адрес"
@@ -44,4 +44,17 @@ codes:
     level: phishing
   - id: SUSPICIOUS_JS
     meaning: "Подозрительный JS: обфускация, отдача ввода, отложенная логика"
+    level: suspicious
+
+  - id: URL_CREDENTIALS
+    meaning: "Учетные данные встроены непосредственно в URL"
+    level: suspicious
+  - id: URL_IDN
+    meaning: "Домен содержит IDN/Punycode-метки"
+    level: suspicious
+  - id: URL_PORT
+    meaning: "Используется нестандартный порт URL"
+    level: suspicious
+  - id: ML_URL_SIGNAL
+    meaning: "URL-only ML-модель указала на риск; требуется дополнительная проверка"
     level: suspicious

@@ -1,19 +1,55 @@
-from fastapi import FastAPI, UploadFile, File
+"""FastAPI application for static phishing-object analysis."""
 from dataclasses import asdict
+from fastapi import FastAPI, File, HTTPException, UploadFile
+
+from core.config import MAX_UPLOAD_BYTES, API_VERSION
 from core.pipeline import analyze_object
+from core.logger import logger
+from kb.db import init_db
+from storage.database import init_db as init_history_db
+from api.routes.scan import router as scan_router
+from api.routes.health import router as health_router
+from api.routes.history import router as history_router
+from api.middleware import UploadBodyLimitMiddleware
 
-app = FastAPI(title="Phishing Intelligence API")
+app = FastAPI(
+    title="Phishing Intelligence API",
+    version=API_VERSION,
+    description="Статический анализ URL и файлов. URL не открываются и не загружаются по сети.",
+)
+app.include_router(scan_router)
+app.include_router(health_router)
+app.include_router(history_router)
 
-@app.post("/analyze")
+# Allow multipart overhead while enforcing a hard cap on both Content-Length and
+# streamed/chunked request bodies before Starlette spools the uploaded file.
+app.add_middleware(
+    UploadBodyLimitMiddleware,
+    max_body_bytes=MAX_UPLOAD_BYTES + 1024 * 1024,
+    paths={"/api/v1/scan/file", "/analyze"},
+)
+
+
+@app.on_event("startup")
+def startup_event():
+    init_db()
+    init_history_db()
+    logger.info("API started; knowledge base and scan history initialized")
+
+
+@app.post("/analyze", deprecated=True)
 async def analyze_file(file: UploadFile = File(...)):
-    data = await file.read()
-    result = analyze_object(data, file.filename)
-    return asdict(result)
+    """Backward-compatible endpoint; use /api/v1/scan/file instead."""
+    filename = (file.filename or "uploaded-file")[:255]
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    await file.close()
+    if not data:
+        raise HTTPException(status_code=400, detail="Файл пуст")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"Файл превышает лимит {MAX_UPLOAD_BYTES} байт")
+    return asdict(analyze_object(data, filename))
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "version": "0.1"}
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run("api.main:app", host="127.0.0.1", port=8000, reload=True)

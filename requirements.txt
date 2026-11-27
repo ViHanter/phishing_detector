@@ -1,0 +1,21 @@
+# API and ML runtime
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+numpy>=1.26
+scikit-learn>=1.4
+PyYAML>=6.0
+pandas>=2.1
+ImageHash>=4.3
+# Static parsers
+tldextract>=5.1
+beautifulsoup4>=4.12
+pypdf>=4.0
+zxing-cpp>=2.0
+Pillow>=10.0
+py7zr>=0.20
+rarfile>=4.0
+playwright>=1.40
+
+# Reproducible download of the open UCI PhiUSIIL dataset
+ucimlrepo>=0.0.7
