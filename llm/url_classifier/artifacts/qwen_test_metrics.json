@@ -1,116 +1,148 @@
 {
-  "adapter": "llm\\url_classifier\\artifacts\\qwen35-4b-url-lora",
+  "adapter": "llm\\url_classifier\\artifacts\\qwen35-4b-url-lora-ood\\checkpoint-800",
   "test_file": "data\\processed\\qwen_url\\test.jsonl",
-  "split_strategy": "registrable-domain-grouped; no domain appears in train/val/test",
+  "validation_file": "data\\processed\\qwen_url\\val.jsonl",
   "test_at_0.5": {
     "threshold": 0.5,
     "n": 5000,
-    "accuracy": 0.9974,
-    "precision": 0.9995982322217758,
-    "recall": 0.9952,
-    "f1": 0.997394267388254,
-    "false_positive_rate": 0.0004,
-    "tp": 2488,
-    "fp": 1,
-    "tn": 2499,
-    "fn": 12,
-    "roc_auc": 0.99843576,
-    "pr_auc": 0.9989089365322339
-  },
-  "validation_target_fpr": 0.01,
-  "test_at_val_fpr_threshold": {
-    "threshold": 0.020332,
-    "n": 5000,
-    "accuracy": 0.9936,
-    "precision": 0.9916334661354582,
-    "recall": 0.9956,
-    "f1": 0.9936127744510979,
-    "false_positive_rate": 0.0084,
-    "tp": 2489,
-    "fp": 21,
-    "tn": 2479,
-    "fn": 11,
-    "roc_auc": 0.99843576,
-    "pr_auc": 0.9989089365322339
+    "accuracy": 0.9958,
+    "precision": 0.9991945227547322,
+    "recall": 0.9924,
+    "f1": 0.9957856712823601,
+    "false_positive_rate": 0.0008,
+    "tp": 2481,
+    "fp": 2,
+    "tn": 2498,
+    "fn": 19,
+    "roc_auc": 0.9986835999999999,
+    "pr_auc": 0.9990773440370344
   },
   "errors_sample": [
     {
       "url": "https://www.blackpointt.com",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.008577
+      "prob_phishing": 0.002801
+    },
+    {
+      "url": "http://www.consultantdeck.com/lg/6fafd271753719944c85eccb8515666fafd6fafd2717537199427db76fafd271753719944c85eccb8515666fafd27175371994c85eccb8515666fafd27b101b1ea/c/3624b6414/signin.php",
+      "truth": "phishing",
+      "pred": "safe",
+      "prob_phishing": 0.320821
     },
     {
       "url": "https://www.yoga4you.com.au",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.003173
+      "prob_phishing": 0.000431
+    },
+    {
+      "url": "http://spam-detection.com/login",
+      "truth": "phishing",
+      "pred": "safe",
+      "prob_phishing": 0.060087
     },
     {
       "url": "https://www.wow.ge",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.006693
+      "prob_phishing": 0.001701
     },
     {
       "url": "https://www.6717000.com",
       "truth": "safe",
       "pred": "phishing",
-      "prob_phishing": 0.867036
+      "prob_phishing": 0.982014
     },
     {
       "url": "https://www.limota.vn",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.006693
+      "prob_phishing": 0.001927
     },
     {
       "url": "https://www.3pimath.org",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.001927
+      "prob_phishing": 0.00018
     },
     {
       "url": "https://www.pentahousing.com",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.002473
+      "prob_phishing": 0.000261
     },
     {
       "url": "https://www.rukovodstvo.site",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.008577
+      "prob_phishing": 0.002801
+    },
+    {
+      "url": "https://www.chaveirobhninjabh.com.br",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.651355
+    },
+    {
+      "url": "https://she-ra.com.au/js/bofa/validation/login.php?cmd=login_submit&id=64ea9fa2797662427afd4593271f94ca64ea9fa2797662427afd4593271f94ca&session=64ea9fa2797662427afd4593271f94ca64ea9fa2797662427afd4593271f94ca",
+      "truth": "phishing",
+      "pred": "safe",
+      "prob_phishing": 0.233706
     },
     {
       "url": "https://www.supportcopyrght-ig.net",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.029312
+      "prob_phishing": 0.053403
     },
     {
       "url": "https://www.versoflor.de",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.00407
+      "prob_phishing": 0.000911
+    },
+    {
+      "url": "https://www.courthousewestfield.com/u",
+      "truth": "phishing",
+      "pred": "safe",
+      "prob_phishing": 0.182426
+    },
+    {
+      "url": "https://www.cryptogpt.org/",
+      "truth": "phishing",
+      "pred": "safe",
+      "prob_phishing": 0.012432
+    },
+    {
+      "url": "http://43.153.207.103/v3/signin/identifier?dsh=s-1291515499%3a1679508129498411&amp%3bcontinue=https%3a%2f%2faccounts.google.com%2f%3f&amp%3bfollowup=https%3a%2f%2faccounts.google.com%2f%3f&amp%3bifkv=aqmjq7qmt8lpia3ng67xk6xkfbrx56pow9vhptba4tuufo15np0u_ykjejpooeynkfdvxt1izj2jgw&amp%3bpassive=1209600&amp%3bxrealip=35.203.252.146&xrealip=107.21.207.171&flowname=weblitesignin&flowentry=servicelogin&ifkv=aqmjq7tzayu8ps6tx9ctuaqej5fntcumttaxqvnol9b0bokgia2aoy-8-dkpzfngidjmpnrttvxwqw",
+      "truth": "phishing",
+      "pred": "safe",
+      "prob_phishing": 0.422505
     },
     {
       "url": "https://www.infoserviceplus.net",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.00522
+      "prob_phishing": 0.001701
     },
     {
       "url": "https://www.asgharintl.net",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.003173
+      "prob_phishing": 0.00071
+    },
+    {
+      "url": "http://news18network.com",
+      "truth": "phishing",
+      "pred": "safe",
+      "prob_phishing": 0.468791
     },
     {
       "url": "https://www.agricolapatagonia.com",
       "truth": "phishing",
       "pred": "safe",
-      "prob_phishing": 0.003173
+      "prob_phishing": 0.000431
     }
   ]
 }

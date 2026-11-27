@@ -1,0 +1,42 @@
+{
+  "source": "static popular-domain allowlist + generated brand-impersonation negatives",
+  "base_splits": "data\\processed\\qwen_url",
+  "seed": 42,
+  "generated_groups": 780,
+  "domain_overlap_with_base": 0,
+  "probe_domains_are_unseen": true,
+  "splits": {
+    "train": {
+      "rows": 12000,
+      "class_counts": {
+        "0": 6000,
+        "1": 6000
+      },
+      "domains": 464
+    },
+    "val": {
+      "rows": 3000,
+      "class_counts": {
+        "0": 1500,
+        "1": 1500
+      },
+      "domains": 90
+    },
+    "test": {
+      "rows": 3000,
+      "class_counts": {
+        "0": 1500,
+        "1": 1500
+      },
+      "domains": 88
+    },
+    "probe": {
+      "rows": 2000,
+      "class_counts": {
+        "0": 1000,
+        "1": 1000
+      },
+      "domains": 138
+    }
+  }
+}

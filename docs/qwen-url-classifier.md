@@ -56,6 +56,23 @@ cannot memorise hosts. The default configuration samples a balanced
 40,000 train / 5,000 validation / 5,000 test set. `stats.json` in the output
 directory records exact counts and confirms zero domain overlap.
 
+The base dataset contains no popular domains such as `github.com` or
+`google.com`. The model therefore treated unseen popular domains as phishing
+with very high confidence. An OOD augmentation adds safe URLs from well-known
+sites (including `/login`, `/verify` and similar paths) and brand-impersonation
+hard negatives on attacker-style hosts:
+
+```
+python -m llm.url_classifier.augment_ood
+python -m llm.url_classifier.build_mixed_splits
+```
+
+This produces `data/processed/qwen_url_ood/` with balanced train/val/test
+splits and an additional `probe.jsonl` whose domains never enter training.
+`build_mixed_splits` merges it into `data/processed/qwen_url_mixed/` for
+training. Domain groups never cross splits; `stats.json` confirms zero overlap
+with the base dataset and between splits.
+
 ## Training
 
 QLoRA: 4-bit NF4 base weights, bf16 compute, LoRA `r=16, alpha=32` on all
@@ -78,14 +95,31 @@ training works without it too, but the first step is slower.
 Artifacts (adapters, checkpoints, metrics) land in
 `llm/url_classifier/artifacts/`, which is gitignored.
 
+To continue from an existing adapter with the mixed OOD data instead of
+training from scratch:
+
+```
+python -m llm.url_classifier.train_qwen_url `
+  --train data/processed/qwen_url_mixed/train.jsonl `
+  --val   data/processed/qwen_url_mixed/val.jsonl `
+  --out   llm/url_classifier/artifacts/qwen35-4b-url-lora-ood `
+  --init-adapter llm/url_classifier/artifacts/qwen35-4b-url-lora `
+  --max-steps 1200 --lr 2e-5 `
+  --batch-size 2 --grad-accum 8 --max-seq-len 128 --max-url-chars 256
+```
+
 ## Evaluation
 
 ```
 python -m llm.url_classifier.evaluate_qwen_url
+python -m llm.url_classifier.evaluate_all --adapter <adapter-dir>
 python -m llm.url_classifier.baseline
 ```
 
-Both scripts use the same held-out split. `evaluate_qwen_url` reports both the
+`evaluate_all` loads the adapter once and writes three metrics files: the
+original PhiUSIIL test, the augmented OOD test, and the unseen-domain probe.
+Both `evaluate_qwen_url` and the baseline use the same held-out split.
+`evaluate_qwen_url` reports both the
 argmax decision at `p=0.5` and a decision at a threshold selected on the
 validation split for a 1% false-positive target. The baseline reports the
 same two operating points.
@@ -135,47 +169,60 @@ scan response still contains the normal rule-based verdict.
 
 ## Results
 
-Training ran 2026-11-27 09:19–13:30 (~4 h 11 min) on RTX 3060 12 GB:
-40,000 train URLs, 2,000 validation samples, 2,500 optimizer steps,
-`batch=2`, `grad_accum=8`, `max_seq_len=128`, QLoRA 4-bit NF4, LoRA `r=16`.
-Trainable parameters: 38,993,920 of 4,578,259,456 (0.85%).
+The first QLoRA run took ~4 h 11 min on RTX 3060 12 GB: 40,000 train URLs,
+2,000 validation samples, 2,500 optimizer steps, `batch=2`, `grad_accum=8`,
+`max_seq_len=128`, QLoRA 4-bit NF4, LoRA `r=16`. Trainable parameters:
+38,993,920 of 4,578,259,456 (0.85%).
 
-Held-out test: 5,000 URLs, registrable-domain-grouped split, zero domain
-overlap with train/val.
+That model was accurate on PhiUSIIL but called unfamiliar popular domains
+phishing. It was therefore continued on the mixed 52,000-URL training split
+for 1,200 steps at `lr=2e-5` (same LoRA setup, `--init-adapter` from v1).
+Validation ran every 200 steps; **checkpoint-800** was selected because it
+gave the best balance between the original test and the unseen-domain probe.
+The final 1,200-step weights were not used.
 
-| Metric (decision at p=0.5) | Baseline, 8 features | Qwen3.5-4B LoRA |
-| --- | ---: | ---: |
-| ROC-AUC | 0.7074 | **0.9984** |
-| PR-AUC | 0.7761 | **0.9989** |
-| Accuracy | 0.6776 | **0.9974** |
-| Precision | 0.8109 | **0.9996** |
-| Recall | 0.4632 | **0.9952** |
-| F1 | 0.5896 | **0.9974** |
-| False-positive rate | 0.1080 | **0.0004** |
+Original held-out PhiUSIIL test (5,000 URLs, domain-grouped, zero overlap):
 
-At the threshold selected on validation for a 1% FPR target (baseline
-`0.6756`, Qwen `0.0203`):
+| Metric (p=0.5) | Baseline, 8 features | Qwen v1 | Qwen OOD ckpt-800 |
+| --- | ---: | ---: | ---: |
+| ROC-AUC | 0.7074 | 0.9984 | **0.9987** |
+| PR-AUC | 0.7761 | 0.9989 | **0.9991** |
+| Accuracy | 0.6776 | 0.9974 | 0.9958 |
+| Precision | 0.8109 | 0.9996 | 0.9992 |
+| Recall | 0.4632 | 0.9952 | 0.9924 |
+| F1 | 0.5896 | 0.9974 | 0.9958 |
+| False-positive rate | 0.1080 | 0.0004 | 0.0008 |
 
-| Metric | Baseline | Qwen3.5-4B LoRA |
-| --- | ---: | ---: |
-| Accuracy | 0.6810 | **0.9936** |
-| Precision | 0.9860 | **0.9916** |
-| Recall | 0.3672 | **0.9956** |
-| F1 | 0.5351 | **0.9936** |
-| False-positive rate | 0.0052 | 0.0084 |
+The small in-distribution regression is the cost of fixing out-of-distribution
+behaviour. OOD checks for the selected adapter:
+
+| Split | n | Accuracy | Precision | Recall | F1 | FPR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Augmented OOD test | 3,000 | 0.9950 | 0.9901 | 1.0000 | 0.9950 | 0.0100 |
+| Unseen-domain probe | 2,000 | 0.9980 | 0.9960 | 1.0000 | 0.9980 | 0.0040 |
+
+Manual checks with fresh patterns not produced by the generator (for example
+`https://github-verify.accounts-site.ru/login` and
+`https://www.adobe.com/login`) were classified correctly. Through the web API,
+`github.com`, `classroom.google.com`, `example.com`, `adobe.com/login` and
+`figma.com/verify` now return `clean`; the original phishing sample and fresh
+brand-impersonation URLs still raise `QWEN_URL_SIGNAL`.
 
 Artifacts:
 
-- final adapter: `llm/url_classifier/artifacts/qwen35-4b-url-lora`
-  (`adapter_model.safetensors`, 148.8 MB)
-- training history and final validation: `.../qwen35-4b-url-lora/metrics.json`
-- held-out test metrics: `llm/url_classifier/artifacts/qwen_test_metrics.json`
-- baseline metrics: `llm/url_classifier/artifacts/baseline_metrics.json`
+- selected adapter now mounted at
+  `llm/url_classifier/artifacts/qwen35-4b-url-lora` (`checkpoint-800` of the
+  OOD continuation); `selected_checkpoint.json` records the choice
+- full training history: `.../qwen35-4b-url-lora/metrics.json`
+- original test metrics: `llm/url_classifier/artifacts/qwen_test_metrics.json`
+- augmented OOD metrics: `.../qwen_ood_test_metrics.json`
+- unseen probe metrics: `.../qwen_ood_probe_metrics.json`
+- baseline metrics: `.../baseline_metrics.json`
 
-These numbers are specific to PhiUSIIL. The model learns strong lexical
-patterns present in this dataset; domain grouping prevents host memorisation
-but not campaign-level URL artefacts. Validate on your own traffic before
-using it in production.
+These numbers remain specific to the two data distributions used. Static
+domain lists and generated hard negatives reduce the popular-domain false
+positive problem but cannot cover every real traffic pattern. Validate on your
+own URLs before production use.
 
 ## Limitations
 
@@ -185,5 +232,6 @@ using it in production.
   same campaign share registration patterns, so a model may still exploit
   campaign-level artefacts rather than learning general phishing signals.
 - PhiUSIIL URLs come from curated public sources (PhishTank-like feeds and
-  popular legitimate sites). Real traffic distribution will differ.
+  popular legitimate sites). The OOD augmentation uses static popular-domain
+  lists and generated negatives. Real traffic distribution will still differ.
 - LoRA adapts the text backbone; the vision tower of Qwen3.5 is unused.

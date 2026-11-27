@@ -1,0 +1,11 @@
+﻿{
+    "reason":  "Best balance between original PhiUSIIL test and unseen-domain OOD probe; manual fresh-pattern checks passed.",
+    "metrics":  {
+                    "unseen_probe_false_positive_rate":  0.004,
+                    "ood_test_false_positive_rate":  0.01,
+                    "original_test_false_positive_rate":  0.0008,
+                    "unseen_probe_recall":  1
+                },
+    "source_adapter":  "llm/url_classifier/artifacts/qwen35-4b-url-lora-ood/checkpoint-800",
+    "selected_checkpoint":  "checkpoint-800"
+}

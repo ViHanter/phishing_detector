@@ -1,0 +1,112 @@
+{
+  "adapter": "llm\\url_classifier\\artifacts\\qwen35-4b-url-lora-ood\\checkpoint-800",
+  "test_file": "data\\processed\\qwen_url_ood\\test.jsonl",
+  "validation_file": "data\\processed\\qwen_url_ood\\val.jsonl",
+  "test_at_0.5": {
+    "threshold": 0.5,
+    "n": 3000,
+    "accuracy": 0.995,
+    "precision": 0.9900990099009901,
+    "recall": 1.0,
+    "f1": 0.9950248756218906,
+    "false_positive_rate": 0.01,
+    "tp": 1500,
+    "fp": 15,
+    "tn": 1485,
+    "fn": 0,
+    "roc_auc": 0.9999999999999999,
+    "pr_auc": 1.0
+  },
+  "errors_sample": [
+    {
+      "url": "https://githubusercontent.com/user/login",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.977023
+    },
+    {
+      "url": "https://mail.ch/user/login",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.851953
+    },
+    {
+      "url": "https://mail.ch/login",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.562177
+    },
+    {
+      "url": "http://www.audacityteam.org/",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.651355
+    },
+    {
+      "url": "https://githubusercontent.com/",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.754915
+    },
+    {
+      "url": "https://mail.ch/login?redirect=%2Fhome",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.932453
+    },
+    {
+      "url": "https://githubusercontent.com/docs/api",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.932453
+    },
+    {
+      "url": "http://mail.ch",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.531209
+    },
+    {
+      "url": "https://githubusercontent.com/careers",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.970688
+    },
+    {
+      "url": "https://githubusercontent.com/docs",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.7773
+    },
+    {
+      "url": "https://mail.ch/signin?utm_source=email",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.679179
+    },
+    {
+      "url": "http://ok.ru",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.7773
+    },
+    {
+      "url": "https://mail.ch/support/ticket",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.679179
+    },
+    {
+      "url": "https://githubusercontent.com",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.880797
+    },
+    {
+      "url": "https://audacityteam.org/",
+      "truth": "safe",
+      "pred": "phishing",
+      "prob_phishing": 0.731059
+    }
+  ]
+}

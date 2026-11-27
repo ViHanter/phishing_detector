@@ -19,6 +19,10 @@ data/processed/*.csv
 data/processed/*.metadata.json
 data/processed/qwen_url/*
 !data/processed/qwen_url/stats.json
+data/processed/qwen_url_ood/*
+!data/processed/qwen_url_ood/stats.json
+data/processed/qwen_url_mixed/*
+!data/processed/qwen_url_mixed/stats.json
 
 # Qwen URL classifier: keep text metrics/configs, ignore weights, checkpoints and tokenizers
 llm/url_classifier/artifacts/*

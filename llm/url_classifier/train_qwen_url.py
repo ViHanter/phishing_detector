@@ -123,7 +123,14 @@ def load_auto_model(model_name: str, **kwargs):
     raise RuntimeError("could not load model:\n" + "\n".join(errors))
 
 
-def load_model(model_name: str, use_4bit: bool, lora_r: int, lora_alpha: int, lora_dropout: float):
+def load_model(
+    model_name: str,
+    use_4bit: bool,
+    lora_r: int,
+    lora_alpha: int,
+    lora_dropout: float,
+    init_adapter: Path | None = None,
+):
     import torch
     from transformers import AutoTokenizer, BitsAndBytesConfig
 
@@ -149,23 +156,28 @@ def load_model(model_name: str, use_4bit: bool, lora_r: int, lora_alpha: int, lo
     if hasattr(model, "gradient_checkpointing_enable"):
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
-    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
 
     if use_4bit:
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
-    lora = LoraConfig(
-        r=lora_r,
-        lora_alpha=lora_alpha,
-        lora_dropout=lora_dropout,
-        bias="none",
-        task_type="CAUSAL_LM",
-        target_modules="all-linear",
-    )
-    try:
-        model = get_peft_model(model, lora)
-    except Exception:
-        lora.task_type = None
-        model = get_peft_model(model, lora)
+
+    if init_adapter is not None and Path(init_adapter).is_dir():
+        print(f"continuing from adapter: {init_adapter}", flush=True)
+        model = PeftModel.from_pretrained(model, str(init_adapter), is_trainable=True)
+    else:
+        lora = LoraConfig(
+            r=lora_r,
+            lora_alpha=lora_alpha,
+            lora_dropout=lora_dropout,
+            bias="none",
+            task_type="CAUSAL_LM",
+            target_modules="all-linear",
+        )
+        try:
+            model = get_peft_model(model, lora)
+        except Exception:
+            lora.task_type = None
+            model = get_peft_model(model, lora)
     model.print_trainable_parameters()
     return model, tokenizer
 
@@ -252,6 +264,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--no-4bit", action="store_true")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--init-adapter",
+        type=Path,
+        default=None,
+        help="Continue training from an existing LoRA adapter instead of a fresh one",
+    )
     args = parser.parse_args()
 
     import torch
@@ -274,7 +292,14 @@ def main() -> None:
     print(f"train={len(train_rows)} val={len(val_rows)} device={device}", flush=True)
 
     started = time.time()
-    model, tokenizer = load_model(args.model, not args.no_4bit, args.lora_r, args.lora_alpha, args.lora_dropout)
+    model, tokenizer = load_model(
+        args.model,
+        not args.no_4bit,
+        args.lora_r,
+        args.lora_alpha,
+        args.lora_dropout,
+        init_adapter=args.init_adapter,
+    )
     token_ids = label_token_ids(tokenizer, args.max_url_chars)
     print(f"label token ids: safe={token_ids[0]} phishing={token_ids[1]}", flush=True)
 
