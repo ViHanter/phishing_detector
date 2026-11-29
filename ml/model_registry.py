@@ -10,7 +10,8 @@ from .url_v2 import (
     explain_url_v2,
     extract_url_v2_features,
     feature_vector,
-    has_structural_risk,
+    has_actionable_contextual_ml_risk,
+    has_actionable_ml_risk,
     normalize_char_input,
     trusted_host_source,
 )
@@ -66,7 +67,7 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
 
     source = trusted_host_source(url)
     trusted = bool(source)
-    risky = has_structural_risk(features)
+    risky = has_actionable_ml_risk(features, url)
     gated = not risky
 
     # Static KB cap: known brands/sites and apex/www domains from the local
@@ -74,6 +75,13 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
     capped = trusted and raw_probability >= threshold
     if gated or capped:
         probability = min(probability, min(0.49, threshold - 0.05))
+
+    # A bare login/account token on an unknown host is still suspicious even
+    # when the calibrated score is low after hard-negative training.
+    contextual_only = has_actionable_contextual_ml_risk(features, url)
+    context_boosted = contextual_only and probability < threshold
+    if context_boosted:
+        probability = float(threshold)
 
     explanation = explain_url_v2(
         url, features, probability, None if (trusted or gated) else char_model, threshold,
@@ -94,6 +102,10 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
         explanation["reason_codes"] = []
         explanation["top_features"] = []
         explanation["top_ngrams"] = []
+    if context_boosted:
+        explanation["explanation_ru"] += (
+            " Контекстный токен на недоверенном хосте сохраняет подозрительный вердикт."
+        )
 
     return {
         "model_family": "url_v2_classical",
@@ -101,7 +113,7 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
         "candidate": metadata.get("selected_candidate"),
         "verdict": "suspicious" if probability >= threshold else "clean",
         "probability": round(probability, 6),
-        "raw_probability": round(raw_probability, 6) if (capped or gated) else None,
+        "raw_probability": round(raw_probability, 6) if (capped or gated or context_boosted) else None,
         "threshold_suspicious": threshold,
         "threshold_phishing": float(metadata.get("threshold_phishing", 1.0)),
         "explanation_ru": explanation["explanation_ru"],
@@ -125,7 +137,7 @@ def _predict_legacy(model, metadata: dict, features: dict) -> dict:
     raw_probability = float(model.predict_proba(vector)[0][1])
     probability = raw_probability
     raw_url = str(features.get("raw") or "")
-    risky = has_structural_risk(extract_url_v2_features(raw_url)) if raw_url else False
+    risky = has_actionable_ml_risk(extract_url_v2_features(raw_url), raw_url) if raw_url else False
     gated = not risky
     if gated:
         probability = min(probability, 0.49)

@@ -75,6 +75,20 @@ KNOWN_LEGITIMATE_DOMAINS = {
     "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcdn.com",
 }
 
+# Exact first-party authentication hosts. This is deliberately a hostname set,
+# not a suffix or substring rule: arbitrary subdomains of a popular provider can
+# be attacker-controlled. Contextual tokens on these hosts are expected and
+# must not be treated as a risk signal on their own.
+FIRST_PARTY_AUTH_HOSTS = {
+    "login.live.com", "account.live.com", "outlook.live.com",
+    "login.yahoo.com", "account.yahoo.com",
+    "account.mail.ru", "accounts.google.com", "mail.google.com",
+    "id.vk.com", "login.vk.com", "login.ok.ru",
+    "passport.yandex.ru", "mail.yandex.ru",
+    "login.microsoftonline.com", "account.microsoft.com", "login.microsoft.com",
+    "appleid.apple.com", "login.apple.com",
+}
+
 
 URL_TOKENS = {
     "token_login": ("login", "signin", "sign-in", "log-in"),
@@ -122,23 +136,60 @@ URL_V2_FEATURE_NAMES = [
     "host_label_count", "registered_domain_len", "sld_len",
 ]
 
-# A structural risk gate: without at least one of these signals the URL-only
-# model is not allowed to raise a clean URL to suspicious. Length, entropy and
-# char n-grams alone are statistical shortcuts, not evidence of phishing.
-STRUCTURAL_RISK_FEATURES = (
+# A risk gate: without at least one of these signals the URL-only model is not
+# allowed to raise a clean URL to suspicious. Length, entropy and char n-grams
+# alone are statistical shortcuts, not evidence of phishing.
+#
+# High-confidence features are real structural facts. Contextual tokens are
+# only actionable on an untrusted host: ``login`` on a first-party auth page
+# is normal, while ``login`` on an unknown attacker host is suspicious.
+HIGH_CONFIDENCE_RISK_FEATURES = (
     "is_ip_host",
-    "shortener",
     "has_credentials",
     "is_idn",
     "non_standard_port",
+    "shortener",
     "brand_domain_mismatch",
-    *URL_TOKENS.keys(),
 )
+CONTEXTUAL_RISK_TOKENS = tuple(URL_TOKENS.keys())
+STRUCTURAL_RISK_FEATURES = HIGH_CONFIDENCE_RISK_FEATURES + CONTEXTUAL_RISK_TOKENS
+
+
+def _any_active(features: dict[str, float], names: tuple[str, ...]) -> bool:
+    return any(float(features.get(name, 0.0) or 0.0) > 0.0 for name in names)
 
 
 def has_structural_risk(features: dict[str, float]) -> bool:
-    """True when at least one explicitly whitelisted risk feature is active."""
-    return any(float(features.get(name, 0.0) or 0.0) > 0.0 for name in STRUCTURAL_RISK_FEATURES)
+    """Backward-compatible check: any whitelisted feature is active."""
+    return _any_active(features, STRUCTURAL_RISK_FEATURES)
+
+
+def has_actionable_ml_risk(features: dict[str, float], url: str) -> bool:
+    """True only when the URL-only model has evidence usable for a verdict.
+
+    High-confidence structural facts are always actionable. Contextual tokens
+    are actionable only on an untrusted host that is not a known first-party
+    authentication page.
+    """
+    if _any_active(features, HIGH_CONFIDENCE_RISK_FEATURES):
+        return True
+    if not _any_active(features, CONTEXTUAL_RISK_TOKENS):
+        return False
+    return not is_first_party_auth_host(url) and trusted_host_source(url) == ""
+
+
+def has_actionable_contextual_ml_risk(features: dict[str, float], url: str) -> bool:
+    """True when an untrusted host has context tokens but no hard structural fact.
+
+    The classical model underweights a bare ``/login`` on an unknown host after
+    hard-negative training. This policy keeps such URLs suspicious without
+    touching first-party auth pages or KB-trusted domains.
+    """
+    if _any_active(features, HIGH_CONFIDENCE_RISK_FEATURES):
+        return False
+    return _any_active(features, CONTEXTUAL_RISK_TOKENS) and (
+        not is_first_party_auth_host(url) and trusted_host_source(url) == ""
+    )
 
 
 REASON_CODES = {
@@ -245,6 +296,36 @@ def _registered_domain(host: str) -> str:
     return ext.top_domain_under_public_suffix or ext.domain or host
 
 
+def hostname_from_url(url: str) -> str:
+    """Lowercase hostname without credentials or path."""
+    return (urlsplit(_safe_url(url)).hostname or "").lower()
+
+
+def is_first_party_auth_host(url: str) -> bool:
+    """Exact-host check for first-party login/account pages."""
+    return hostname_from_url(url) in FIRST_PARTY_AUTH_HOSTS
+
+
+# Short brands must not match inside an unrelated word (``ok`` in ``outlook``).
+# Labels are split into tokens so a real spoof like ``ok-login.evil.test`` is
+# still recognised, while ``tiktok.com`` and ``outlook.live.com`` are not.
+_LABEL_TOKENS = re.compile(r"[a-z0-9]+")
+
+
+def _brand_hits(host: str, registered: str) -> list[str]:
+    tokens = {label for label in host.split(".") if label}
+    tokens.update(_LABEL_TOKENS.findall(host))
+    hits = []
+    for brand, domains in BRAND_DOMAINS.items():
+        if len(brand) <= 4:
+            matched = brand in tokens or registered in domains
+        else:
+            matched = brand in host
+        if matched:
+            hits.append(brand)
+    return hits
+
+
 def trusted_host_source(url: str) -> str:
     """Return ``brand``, ``top_domain`` or an empty string for a capped host.
 
@@ -259,7 +340,7 @@ def trusted_host_source(url: str) -> str:
 
     if registered in KNOWN_LEGITIMATE_DOMAINS:
         return "brand"
-    hits = [brand for brand, domains in BRAND_DOMAINS.items() if brand in host]
+    hits = _brand_hits(host, registered)
     if hits:
         allowed = set()
         for brand in hits:
@@ -303,7 +384,7 @@ def extract_url_v2_features(url: str) -> dict[str, float]:
     except ValueError:
         is_ip_host = 0.0
 
-    brand_hits = [brand for brand, domains in BRAND_DOMAINS.items() if brand in host]
+    brand_hits = _brand_hits(host, registered)
     allowed_domains = set()
     for brand in brand_hits:
         allowed_domains.update(BRAND_DOMAINS[brand])
