@@ -61,8 +61,10 @@ services:
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
       USE_HUB_KERNELS: "NO"
-      QWEN_MODEL: /app/models/Qwen3.5-4B
-      QWEN_ADAPTER: /app/llm/url_classifier/artifacts/qwen35-4b-url-lora
+      QWEN_MODEL_PATH: /app/models/Qwen3.5-4B
+      URL_CLASSIFIER_ARTIFACTS_DIR: /app/llm/url_classifier/artifacts
+      QWEN_ADAPTER_PATH: /app/llm/url_classifier/artifacts/qwen35-4b-url-lora
+      # Legacy QWEN_MODEL / QWEN_ADAPTER are still accepted by the service.
       QWEN_4BIT: "1"
     volumes:
       - ./models/Qwen3.5-4B:/app/models/Qwen3.5-4B:ro

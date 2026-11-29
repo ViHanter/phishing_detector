@@ -25,9 +25,10 @@ pip install -r requirements-training.txt
 so it is loaded through `AutoModelForImageTextToText`, not through the old
 `AutoModelForCausalLM` script in `llm/finetune/train_lora.py`.
 
-Base weights are already included locally in `models/Qwen3.5-4B` (~9.3 GB).
-This path is the default for training, evaluation and inference, so no
-`--model` / `--base` flag is needed. The folder is gitignored.
+Base weights are kept locally in `models/Qwen3.5-4B` (~8.7 GB). This is the
+default for training, evaluation and inference, so no `--model` / `--base` flag
+is needed. The folder is gitignored. Set `QWEN_MODEL_PATH` to use a different
+location (legacy `QWEN_MODEL` is still accepted); see `docs/dev-setup.md`.
 
 To re-download the weights:
 
@@ -92,8 +93,11 @@ python -m llm.url_classifier.train_qwen_url `
 `--max-steps 20 --eval-steps 0 --save-steps 0` gives a quick smoke run.
 On Windows, setting `USE_HUB_KERNELS=NO` avoids an unnecessary Triton JIT path;
 training works without it too, but the first step is slower.
-Artifacts (adapters, checkpoints, metrics) land in
-`llm/url_classifier/artifacts/`, which is gitignored.
+Artifacts (adapters, metrics) land in `llm/url_classifier/artifacts/`, which is
+gitignored. Intermediate `checkpoint-*` directories have been moved to
+`C:\Users\Victo\ml-weights\qwen-checkpoints\<adapter-name>\` to keep the project
+out of OneDrive sync; copy them back or pass `--init-adapter` explicitly if you
+resume training. Set `URL_CLASSIFIER_ARTIFACTS_DIR` if the artifact tree moves.
 
 To continue from an existing adapter with the mixed OOD data instead of
 training from scratch:
@@ -140,7 +144,10 @@ web UI (see below); the main API image itself stays small.
 port `8001`. It is not published to the host. Locally mounted, read-only
 binds provide `models/Qwen3.5-4B` and
 `llm/url_classifier/artifacts/qwen35-4b-url-lora`; neither is copied into a
-Docker image. The service requires Docker Desktop GPU support (`gpus: all`).
+Docker image. Inside the container the service reads `QWEN_MODEL_PATH`,
+`URL_CLASSIFIER_ARTIFACTS_DIR` and `QWEN_ADAPTER_PATH` as `/app/...` paths;
+edit the bind mounts on the left of `docker-compose.yml` when the host paths
+change. The service requires Docker Desktop GPU support (`gpus: all`).
 For a CPU-only host remove `gpus: all` and set `QWEN_4BIT=0`; the first request
 will be much slower.
 

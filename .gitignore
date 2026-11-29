@@ -44,3 +44,7 @@ kb/top_domains.txt
 !ml/models/
 ml/models/*.pkl
 !ml/models/*.json
+
+# Binary model weights are local-only everywhere.
+*.pkl
+*.safetensors

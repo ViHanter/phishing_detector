@@ -1,8 +1,9 @@
 """FastAPI service exposing the local Qwen3.5-4B URL classifier.
 
-The model is loaded lazily on the first classification request. Module-level
-paths can be overridden with QWEN_MODEL / QWEN_ADAPTER environment variables so
-the same image works with bind-mounted weights and adapters.
+The model is loaded lazily on the first classification request. Paths come from
+core.config: QWEN_MODEL_PATH / QWEN_ADAPTER_PATH are preferred, with
+URL_CLASSIFIER_ARTIFACTS_DIR as the adapter root. Legacy QWEN_MODEL /
+QWEN_ADAPTER variables still work as fallbacks.
 """
 from __future__ import annotations
 
@@ -14,12 +15,10 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = os.getenv("QWEN_MODEL", str(PROJECT_ROOT / "models" / "Qwen3.5-4B"))
-DEFAULT_ADAPTER = os.getenv(
-    "QWEN_ADAPTER",
-    str(PROJECT_ROOT / "llm" / "url_classifier" / "artifacts" / "qwen35-4b-url-lora"),
-)
+from core.config import QWEN_ADAPTER_PATH, QWEN_MODEL_PATH
+
+DEFAULT_MODEL = QWEN_MODEL_PATH
+DEFAULT_ADAPTER = QWEN_ADAPTER_PATH
 
 app = FastAPI(
     title="Qwen URL Classifier",

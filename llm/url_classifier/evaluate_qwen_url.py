@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core.config import QWEN_ADAPTER_PATH, URL_CLASSIFIER_ARTIFACTS_DIR
 from llm.url_classifier.runtime import DEFAULT_MODEL, UrlClassifier
 
 LABEL_NAMES = {0: "safe", 1: "phishing"}
@@ -57,8 +58,12 @@ def main() -> None:
     parser.add_argument("--test", type=Path, default=Path("data/processed/qwen_url/test.jsonl"))
     parser.add_argument("--val", type=Path, default=Path("data/processed/qwen_url/val.jsonl"))
     parser.add_argument("--base", default=DEFAULT_MODEL)
-    parser.add_argument("--adapter", type=Path, default=Path("llm/url_classifier/artifacts/qwen35-4b-url-lora"))
-    parser.add_argument("--out", type=Path, default=Path("llm/url_classifier/artifacts/qwen_test_metrics.json"))
+    parser.add_argument("--adapter", type=Path, default=Path(QWEN_ADAPTER_PATH))
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path(URL_CLASSIFIER_ARTIFACTS_DIR) / "qwen_test_metrics.json",
+    )
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--max-fpr", type=float, default=0.01)

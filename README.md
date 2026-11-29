@@ -18,7 +18,7 @@ docker compose logs -f
 - API Swagger: http://localhost:8000/docs
 - Проверка состояния: http://localhost:8000/health
 
-Qwen3.5-4B подключён как отдельный сервис `qwen-api` (внутренний порт `8001`, наружу не публикуется). Веса и адаптер берутся из `models/Qwen3.5-4B` и `llm/url_classifier/artifacts/qwen35-4b-url-lora`; в образ они не копируются. В интерфейсе достаточно включить «Qwen-оценка URL» — прогноз появится под вердиктом. Первый запрос загружает модель и может занять несколько минут. Для CPU-only хоста уберите `gpus: all` и задайте `QWEN_4BIT=0` в `docker-compose.yml`.
+Qwen3.5-4B подключён как отдельный сервис `qwen-api` (внутренний порт `8001`, наружу не публикуется). По умолчанию веса лежат в `models/Qwen3.5-4B`, адаптер — в `llm/url_classifier/artifacts/qwen35-4b-url-lora`; в образ они не копируются. Пути переопределяются через `QWEN_MODEL_PATH`, `URL_CLASSIFIER_ARTIFACTS_DIR` и `QWEN_ADAPTER_PATH` (старые `QWEN_MODEL` / `QWEN_ADAPTER` продолжают работать). Промежуточные `checkpoint-*` вынесены во внешнюю папку `C:\Users\Victo\ml-weights\qwen-checkpoints`; финальные `adapter_model.safetensors` остаются в проекте. В интерфейсе достаточно включить «Qwen-оценка URL» — прогноз появится под вердиктом. Первый запрос загружает модель и может занять несколько минут. Для CPU-only хоста уберите `gpus: all` и задайте `QWEN_4BIT=0` в `docker-compose.yml`. Подробности: [docs/dev-setup.md](docs/dev-setup.md).
 
 ### Вариант 2. Локально (Windows PowerShell)
 
@@ -81,7 +81,7 @@ python -m scripts.train_real_model data/processed/phiusiil_url_features.csv --ma
 
 После обучения API автоматически подхватит `ml/models/url_v2_model.pkl`; при отсутствии v2 используется `url_model_real.pkl`. ML включён по умолчанию, но если артефактов нет, приложение продолжает работать на детерминированных правилах без ошибки. ML может повысить чистый URL до «подозрительного», но не может самостоятельно объявить объект фишингом или снять срабатывание правила. Статус модели виден в боковой панели интерфейса и `/health`.
 
-Подробности, происхождение данных и ограничения: [docs/dataset-and-model.md](docs/dataset-and-model.md). Архитектура: [docs/architecture.md](docs/architecture.md). Меры безопасности Docker: [docs/security.md](docs/security.md). Статус тестирования: [docs/test-report.md](docs/test-report.md).
+Подробности, происхождение данных и ограничения: [docs/dataset-and-model.md](docs/dataset-and-model.md). Архитектура: [docs/architecture.md](docs/architecture.md). Меры безопасности Docker: [docs/security.md](docs/security.md). Локальные веса и env-переменные: [docs/dev-setup.md](docs/dev-setup.md). Статус тестирования: [docs/test-report.md](docs/test-report.md).
 
 ---
 

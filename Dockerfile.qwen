@@ -26,6 +26,7 @@ RUN pip install --no-cache-dir torch==2.14.1 \
 COPY requirements-qwen-service.txt ./requirements-qwen-service.txt
 RUN pip install --no-cache-dir -r requirements-qwen-service.txt
 
+COPY core ./core
 COPY llm ./llm
 
 RUN mkdir -p /app/models/Qwen3.5-4B \

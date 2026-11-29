@@ -10,6 +10,7 @@ import argparse
 import json
 import sys
 
+from core.config import QWEN_ADAPTER_PATH
 from llm.url_classifier.runtime import DEFAULT_MODEL, UrlClassifier
 
 
@@ -17,7 +18,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("urls", nargs="+")
     parser.add_argument("--base", default=DEFAULT_MODEL)
-    parser.add_argument("--adapter", default="llm/url_classifier/artifacts/qwen35-4b-url-lora")
+    parser.add_argument("--adapter", default=QWEN_ADAPTER_PATH)
     parser.add_argument("--no-4bit", action="store_true")
     args = parser.parse_args()
 

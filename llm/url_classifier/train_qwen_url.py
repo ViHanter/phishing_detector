@@ -19,8 +19,10 @@ import random
 import time
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = str(PROJECT_ROOT / "models" / "Qwen3.5-4B")
+from core.config import QWEN_MODEL_PATH, URL_CLASSIFIER_ARTIFACTS_DIR
+
+DEFAULT_MODEL = QWEN_MODEL_PATH
+DEFAULT_OUT = Path(URL_CLASSIFIER_ARTIFACTS_DIR) / "qwen35-4b-url-lora"
 
 LABEL_TEXT = {0: "safe", 1: "phishing"}
 SYSTEM_PROMPT = (
@@ -243,7 +245,7 @@ def main() -> None:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--train", type=Path, default=Path("data/processed/qwen_url/train.jsonl"))
     parser.add_argument("--val", type=Path, default=Path("data/processed/qwen_url/val.jsonl"))
-    parser.add_argument("--out", type=Path, default=Path("llm/url_classifier/artifacts/qwen35-4b-url-lora"))
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--epochs", type=float, default=1.0)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--grad-accum", type=int, default=8)
