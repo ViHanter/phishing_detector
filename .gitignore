@@ -38,5 +38,6 @@ llm/url_classifier/artifacts/qwen35-4b-url-lora/checkpoint-*/
 models/
 
 # Trained binary artifacts are local; keep code and JSON metrics in git
-ml/models/url_v2_model.pkl
-ml/models/url_model_real.pkl
+!ml/models/
+ml/models/*.pkl
+!ml/models/*.json
