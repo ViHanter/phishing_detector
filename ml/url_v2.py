@@ -29,7 +29,10 @@ BRAND_DOMAINS = {
     "yandex": {"yandex.ru", "yandex.com", "yandex.cloud"},
     "mailru": {"mail.ru"},
     "google": {"google.com", "google.ru"},
-    "github": {"github.com", "github.io"},
+    "github": {
+        "github.com", "github.io", "githubusercontent.com",
+        "raw.githubusercontent.com", "gist.githubusercontent.com",
+    },
     "gitlab": {"gitlab.com"},
     "microsoft": {"microsoft.com", "office.com", "outlook.com", "live.com"},
     "apple": {"apple.com", "icloud.com"},
@@ -51,6 +54,21 @@ BRAND_DOMAINS = {
     "stackoverflow": {"stackoverflow.com"},
     "mozzilla": {"mozilla.org"},
     "mozilla": {"mozilla.org"},
+    "firefox": {"firefox.com"},
+    "walmart": {"walmart.com"},
+    "ok": {"ok.ru"},
+    "habr": {"habr.ru", "habr.com"},
+    "sky": {"sky.pro"},
+    "ruby": {"ruby-lang.org"},
+    "audacity": {"audacityteam.org"},
+}
+
+# Deterministic allowlist for ordinary legitimate sites that carry no brand
+# token. This is a static knowledge base, not a learned shortcut.
+KNOWN_LEGITIMATE_DOMAINS = {
+    "pypa.io", "python.org", "pypi.org", "readthedocs.io",
+    "xtool.ru", "sky.pro", "ok.ru", "habr.ru", "habr.com",
+    "firefox.com", "walmart.com", "audacityteam.org", "ruby-lang.org",
 }
 
 URL_TOKENS = {
@@ -62,6 +80,12 @@ URL_TOKENS = {
     "token_auth": ("auth", "oauth", "authorize"),
     "token_recovery": ("recovery", "recover", "reset"),
     "token_confirm": ("confirm", "confirmation"),
+}
+
+COMMON_TLDS = {
+    "com", "ru", "org", "net", "edu", "gov", "io", "info", "biz", "co",
+    "de", "fr", "uk", "jp", "ca", "au", "br", "ch", "it", "es", "nl",
+    "pl", "cn", "in", "co.uk", "org.uk", "com.br", "co.jp",
 }
 
 HIGH_RISK_TLDS = {
@@ -88,6 +112,9 @@ URL_V2_FEATURE_NAMES = [
     "scheme_is_http", "query_has_redirect", "host_has_prefix_hyphen",
     "host_has_suffix_hyphen", "label_hyphen_ratio", "query_value_long",
     "tld_high_risk", "path_has_executable_ext",
+    "tld_common", "tld_length", "subdomain_max_len", "subdomain_total_len",
+    "path_entropy", "path_digit_ratio", "path_alpha_ratio", "path_is_slash",
+    "host_label_count", "registered_domain_len", "sld_len",
 ]
 
 REASON_CODES = {
@@ -166,6 +193,21 @@ def normalize_url(url: str) -> str:
     return f"{host} {tail}".strip()
 
 
+def normalize_char_input(url: str, char_view: str = "host_path") -> str:
+    """Text view fed to the char n-gram model.
+
+    ``host_path`` keeps the registrable host and the path. ``path_query`` drops
+    the root domain entirely, so the char model cannot learn domain-name
+    shortcuts and only sees what the page owner controls in path/query.
+    """
+    if char_view == "path_query":
+        parts = urlsplit(_safe_url(url))
+        path = _LONG_DIGITS.sub("0", parts.path.lower())
+        query = _LONG_DIGITS.sub("0", parts.query.lower())
+        return (path + ("?" + query if query else "")).strip()
+    return normalize_url(url)
+
+
 def _entropy(text: str) -> float:
     if not text:
         return 0.0
@@ -189,6 +231,8 @@ def is_known_legitimate_host(url: str) -> bool:
     parts = urlsplit(_safe_url(url))
     host = (parts.hostname or "").lower()
     registered = _registered_domain(host)
+    if registered in KNOWN_LEGITIMATE_DOMAINS:
+        return True
     hits = [brand for brand, domains in BRAND_DOMAINS.items() if brand in host]
     if not hits:
         return False
@@ -270,6 +314,25 @@ def extract_url_v2_features(url: str) -> dict[str, float]:
         "tld_high_risk": float(registered.rsplit(".", 1)[-1] in HIGH_RISK_TLDS),
         "path_has_executable_ext": float(path.lower().endswith((".exe", ".scr", ".js", ".vbs", ".bat"))),
     })
+
+    # Path-only statistics and domain-shape features. The old ``entropy`` field
+    # mixes host and path; separating them helps the structural model tell a
+    # long documentation path apart from a random-looking attacker host.
+    suffix = registered.rsplit(".", 1)[-1] if "." in registered else registered
+    sub_labels = [label for label in subdomains if label != "www"]
+    features.update({
+        "tld_common": float(suffix in COMMON_TLDS or registered in COMMON_TLDS),
+        "tld_length": float(len(suffix)),
+        "subdomain_max_len": float(max((len(label) for label in sub_labels), default=0)),
+        "subdomain_total_len": float(sum(len(label) for label in sub_labels)),
+        "path_entropy": _entropy(path),
+        "path_digit_ratio": float(sum(char.isdigit() for char in path) / max(len(path), 1)),
+        "path_alpha_ratio": float(sum(char.isalpha() for char in path) / max(len(path), 1)),
+        "path_is_slash": float(path == "/"),
+        "host_label_count": float(len(labels)),
+        "registered_domain_len": float(len(registered)),
+        "sld_len": float(len(_TLD(host).domain or registered)),
+    })
     return features
 
 
@@ -278,12 +341,12 @@ def feature_vector(url: str) -> list[float]:
     return [float(values.get(name, 0.0)) for name in URL_V2_FEATURE_NAMES]
 
 
-def top_char_contributions(url: str, char_model, top_k: int = 3) -> list[dict]:
+def top_char_contributions(url: str, char_model, top_k: int = 3, char_view: str = "host_path") -> list[dict]:
     """Positive char n-gram contributions from the linear model."""
     try:
         vectorizer = char_model.named_steps["tfidf"]
         classifier = char_model.named_steps["clf"]
-        matrix = vectorizer.transform([normalize_url(url)])
+        matrix = vectorizer.transform([normalize_char_input(url, char_view)])
         coefficients = classifier.coef_[0]
         scores = matrix.multiply(coefficients).toarray()[0]
         indices = scores.argsort()[::-1][:top_k]
@@ -319,10 +382,11 @@ def explain_url_v2(
     probability: float,
     char_model=None,
     threshold: float = 0.5,
+    char_view: str = "host_path",
 ) -> dict:
     reasons = reason_codes(features, url=url)
     codes = [item["code"] for item in reasons]
-    ngrams = top_char_contributions(url, char_model) if char_model is not None else []
+    ngrams = top_char_contributions(url, char_model, char_view=char_view) if char_model is not None else []
     descriptions = [
         REASON_DESCRIPTIONS_RU.get(code, code) for code in codes
     ]

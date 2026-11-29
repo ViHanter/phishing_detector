@@ -11,7 +11,7 @@ from .url_v2 import (
     extract_url_v2_features,
     feature_vector,
     is_known_legitimate_host,
-    normalize_url,
+    normalize_char_input,
 )
 
 V2_MODEL = "url_v2_model.pkl"
@@ -54,9 +54,10 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
     struct_model = bundle["struct_model"]
     weight = float(metadata.get("blend_weight_char", bundle.get("blend_weight_char", 0.5)))
     threshold = float(metadata.get("threshold_suspicious", 0.5))
+    char_view = str(metadata.get("char_view", bundle.get("char_view", "host_path")))
 
     raw_probability = (
-        weight * float(char_model.predict_proba([normalize_url(url)])[0][1])
+        weight * float(char_model.predict_proba([normalize_char_input(url, char_view)])[0][1])
         + (1.0 - weight) * float(struct_model.predict_proba([feature_vector(url)])[0][1])
     )
     probability = raw_probability
@@ -70,7 +71,8 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
 
     features = extract_url_v2_features(url)
     explanation = explain_url_v2(
-        url, features, probability, None if trusted else char_model, threshold
+        url, features, probability, None if trusted else char_model, threshold,
+        char_view=char_view,
     )
     if capped:
         explanation["explanation_ru"] += (

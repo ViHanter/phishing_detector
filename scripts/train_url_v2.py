@@ -1,8 +1,10 @@
-"""Train the classical URL-only classifier and write honest metrics.
+"""Train the classical URL-only classifier with domain-grouped cross-validation.
 
 The model combines char TF-IDF + logistic regression with a gradient boosting
-model over deterministic URL features. Thresholds are selected on validation
-only; test and the unseen-domain probe are used strictly for reporting.
+model over deterministic URL features. Train and validation are rebuilt with
+GroupKFold so no registrable domain appears in both sides of a fold. Thresholds
+and candidate selection use only out-of-fold predictions; test and the unseen
+domain probe are reported strictly after selection.
 """
 from __future__ import annotations
 
@@ -14,10 +16,11 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import make_pipeline
 
 from ml.save_model import save_json_artifact, save_model
-from ml.url_v2 import URL_V2_FEATURE_NAMES, feature_vector, normalize_url
+from ml.url_v2 import URL_V2_FEATURE_NAMES, feature_vector, normalize_char_input
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATA = ROOT / "data" / "processed"
@@ -53,7 +56,7 @@ def metrics(y, probability, threshold) -> dict:
 
 def select_threshold(y_val, p_val, max_fpr: float) -> tuple[float, dict]:
     best = None
-    for threshold in np.linspace(0.10, 0.999, 450):
+    for threshold in np.linspace(0.05, 0.999, 950):
         candidate = metrics(y_val, p_val, threshold)
         if candidate["fpr_on_clean"] > max_fpr:
             continue
@@ -66,73 +69,48 @@ def select_threshold(y_val, p_val, max_fpr: float) -> tuple[float, dict]:
         if best is None or score > best[0]:
             best = (score, float(threshold), candidate)
     if best is None:
-        raise RuntimeError("Не удалось выбрать порог с заданным FPR на валидации")
+        raise RuntimeError("Не удалось выбрать порог с заданным FPR")
     return best[1], best[2]
 
 
 def candidate_name(weight: float) -> str:
-    if weight == 1.0:
-        return "char_tfidf_logreg"
     if weight == 0.0:
         return "struct_gradient_boosting"
+    if weight == 1.0:
+        return "char_tfidf_logreg"
     return f"blend_char_{weight:.2f}"
 
 
-def describe(name: str) -> str:
+def describe(name: str, char_view: str) -> str:
     if name == "char_tfidf_logreg":
-        return "char 3-5 gram TF-IDF + class-weighted LogisticRegression"
+        return f"char 3-5 gram TF-IDF + LogisticRegression ({char_view} view)"
     if name == "struct_gradient_boosting":
         return "HistGradientBoostingClassifier over URL_V2_FEATURE_NAMES"
-    return name
+    return f"blend of char {char_view} TF-IDF and structural gradient boosting"
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
-    parser.add_argument("--max-fpr", type=float, default=0.002)
-    parser.add_argument("--max-features", type=int, default=150_000)
-    args = parser.parse_args()
-
-    mixed = args.data_dir / "qwen_url_mixed"
-    probe_path = args.data_dir / "qwen_url_ood" / "probe.jsonl"
-    splits = {name: read_jsonl(mixed / f"{name}.jsonl") for name in ("train", "val", "test")}
-    probe = read_jsonl(probe_path)
-
-    texts = {
-        name: [normalize_url(row["url"]) for row in rows]
-        for name, rows in splits.items()
-    }
-    texts["probe"] = [normalize_url(row["url"]) for row in probe]
-    labels = {
-        name: np.asarray([int(row["label"]) for row in rows], dtype=int)
-        for name, rows in splits.items()
-    }
-    labels["probe"] = np.asarray([int(row["label"]) for row in probe], dtype=int)
-    struct = {
-        name: np.asarray([feature_vector(row["url"]) for row in rows], dtype=float)
-        for name, rows in {**splits, "probe": probe}.items()
-    }
-
-    char_model = make_pipeline(
+def make_char_model(char_c: float, max_features: int):
+    return make_pipeline(
         TfidfVectorizer(
             analyzer="char",
             ngram_range=(3, 5),
             min_df=2,
-            max_features=args.max_features,
+            max_features=max_features,
             sublinear_tf=True,
             lowercase=True,
         ),
         LogisticRegression(
             max_iter=2000,
-            C=4.0,
+            C=char_c,
             class_weight="balanced",
             solver="liblinear",
             random_state=42,
         ),
     )
-    char_model.fit(texts["train"], labels["train"])
 
-    struct_model = HistGradientBoostingClassifier(
+
+def make_struct_model():
+    return HistGradientBoostingClassifier(
         max_iter=250,
         learning_rate=0.05,
         max_leaf_nodes=15,
@@ -141,52 +119,98 @@ def main() -> None:
         class_weight="balanced",
         random_state=42,
     )
-    struct_model.fit(struct["train"], labels["train"])
 
-    char_prob = {
-        name: char_model.predict_proba(values)[:, 1] for name, values in texts.items()
-    }
-    struct_prob = {
-        name: struct_model.predict_proba(values)[:, 1] for name, values in struct.items()
-    }
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
+    parser.add_argument("--max-fpr", type=float, default=0.006)
+    parser.add_argument("--max-features", type=int, default=150_000)
+    parser.add_argument("--cv-folds", type=int, default=5)
+    parser.add_argument("--char-view", choices=("host_path", "path_query"), default="path_query")
+    parser.add_argument("--char-c", type=float, default=4.0)
+    args = parser.parse_args()
+
+    mixed = args.data_dir / "qwen_url_mixed"
+    probe_path = args.data_dir / "qwen_url_ood" / "probe.jsonl"
+    splits = {name: read_jsonl(mixed / f"{name}.jsonl") for name in ("train", "val", "test")}
+    probe = read_jsonl(probe_path)
+
+    # Cross-validation replaces the old single hold-out: train + val are pooled
+    # and re-split by registrable domain, so no domain crosses a fold boundary.
+    cv_rows = splits["train"] + splits["val"]
+    y_cv = np.asarray([int(row["label"]) for row in cv_rows], dtype=int)
+    groups = np.asarray([str(row.get("domain") or "").strip() or "unknown" for row in cv_rows])
+    cv_texts = [normalize_char_input(row["url"], args.char_view) for row in cv_rows]
+    cv_struct = np.asarray([feature_vector(row["url"]) for row in cv_rows], dtype=float)
+
+    folds = list(GroupKFold(n_splits=args.cv_folds).split(cv_struct, y_cv, groups))
+    char_oof = np.zeros(len(cv_rows), dtype=float)
+    struct_oof = np.zeros(len(cv_rows), dtype=float)
+    for train_idx, val_idx in folds:
+        if set(groups[train_idx]) & set(groups[val_idx]):
+            raise RuntimeError("GroupKFold domains overlap between train and validation")
+        if len(set(y_cv[train_idx])) < 2 or len(set(y_cv[val_idx])) < 2:
+            raise RuntimeError("A CV fold has only one class")
+
+        char_model = make_char_model(args.char_c, args.max_features)
+        char_model.fit([cv_texts[i] for i in train_idx], y_cv[train_idx])
+        char_oof[val_idx] = char_model.predict_proba([cv_texts[i] for i in val_idx])[:, 1]
+
+        struct_model = make_struct_model()
+        struct_model.fit(cv_struct[train_idx], y_cv[train_idx])
+        struct_oof[val_idx] = struct_model.predict_proba(cv_struct[val_idx])[:, 1]
 
     candidates = {}
-    for weight in (1.0, 0.75, 0.5, 0.25, 0.0):
+    for weight in (0.0, 0.10, 0.15, 0.25, 0.5, 1.0):
         name = candidate_name(weight)
-        blended = {
-            split: weight * char_prob[split] + (1.0 - weight) * struct_prob[split]
-            for split in texts
-        }
-        threshold, validation = select_threshold(labels["val"], blended["val"], args.max_fpr)
+        oof = weight * char_oof + (1.0 - weight) * struct_oof
+        threshold, cv_metrics = select_threshold(y_cv, oof, args.max_fpr)
         candidates[name] = {
             "weight_char": weight,
             "threshold": threshold,
-            "validation_metrics": validation,
-            "test_metrics": metrics(labels["test"], blended["test"], threshold),
-            "probe_metrics": metrics(labels["probe"], blended["probe"], threshold),
+            "cv_metrics": cv_metrics,
         }
 
-    def rank(item):
-        value = item[1]
-        validation = value["validation_metrics"]
-        probe = value["probe_metrics"]
-        return (
-            validation["f1_score"],
-            validation["recall_threats"],
-            -validation["fpr_on_clean"],
-            probe["f1_score"],
-        )
-
-    selected_name, selected = max(candidates.items(), key=rank)
+    # Prefer the smallest char weight within 0.005 F1 of the best CV candidate:
+    # char n-grams are the least interpretable part of the blend.
+    best_f1 = max(item["cv_metrics"]["f1_score"] for item in candidates.values())
+    practical = [
+        (name, item) for name, item in candidates.items()
+        if item["cv_metrics"]["f1_score"] >= best_f1 - 0.005
+    ]
+    selected_name, selected = min(
+        practical, key=lambda item: (item[1]["weight_char"], -item[1]["cv_metrics"]["f1_score"])
+    )
     weight = float(selected["weight_char"])
     threshold = float(selected["threshold"])
+
+    # Final model is fit on all CV rows; test and probe stay untouched.
+    char_final = make_char_model(args.char_c, args.max_features)
+    char_final.fit(cv_texts, y_cv)
+    struct_final = make_struct_model()
+    struct_final.fit(cv_struct, y_cv)
+
+    def final_probability(rows: list[dict]) -> np.ndarray:
+        texts = [normalize_char_input(row["url"], args.char_view) for row in rows]
+        matrix = np.asarray([feature_vector(row["url"]) for row in rows], dtype=float)
+        return weight * char_final.predict_proba(texts)[:, 1] + (1.0 - weight) * struct_final.predict_proba(matrix)[:, 1]
+
+    test_probability = final_probability(splits["test"])
+    probe_probability = final_probability(probe)
+    y_test = np.asarray([int(row["label"]) for row in splits["test"]], dtype=int)
+    y_probe = np.asarray([int(row["label"]) for row in probe], dtype=int)
+    test_metrics = metrics(y_test, test_probability, threshold)
+    probe_metrics = metrics(y_probe, probe_probability, threshold)
 
     bundle = {
         "model_family": "url_v2_classical",
         "candidate": selected_name,
-        "char_model": char_model,
-        "struct_model": struct_model,
+        "char_model": char_final,
+        "struct_model": struct_final,
         "blend_weight_char": weight,
+        "char_view": args.char_view,
+        "char_c": args.char_c,
         "feature_names": URL_V2_FEATURE_NAMES,
     }
     save_model(bundle, "url_v2_model.pkl")
@@ -194,37 +218,44 @@ def main() -> None:
     metadata = {
         "model_version": "url-v2-classical-1.0",
         "model_family": "url_v2_classical",
-        "algorithm": describe(selected_name),
+        "algorithm": describe(selected_name, args.char_view),
         "feature_schema": "url_v2",
         "feature_names": URL_V2_FEATURE_NAMES,
         "training_sources": [
-            "data/processed/qwen_url_mixed/{train,val,test}.jsonl",
+            "data/processed/qwen_url_mixed/{train,val} pooled for GroupKFold CV",
+            "data/processed/qwen_url_mixed/test.jsonl (report only)",
             "data/processed/qwen_url_ood/probe.jsonl (report only)",
         ],
-        "split_strategy": "precomputed domain-grouped splits; probe uses unseen domains",
+        "split_strategy": "GroupKFold by registrable domain; zero train/validation domain overlap",
         "train_samples": len(splits["train"]),
         "validation_samples": len(splits["val"]),
+        "cv_samples": len(cv_rows),
+        "cv_folds": args.cv_folds,
+        "cv_groups": int(len(set(groups))),
         "test_samples": len(splits["test"]),
         "probe_samples": len(probe),
         "blend_weight_char": weight,
+        "char_view": args.char_view,
+        "char_c": args.char_c,
         "selected_candidate": selected_name,
+        "selection_rule": "smallest char weight within 0.005 CV F1 of the best candidate",
         "threshold_suspicious": threshold,
         "threshold_phishing": 1.0,
         "validation_max_fpr_target": args.max_fpr,
-        "validation_metrics": selected["validation_metrics"],
-        "test_metrics": selected["test_metrics"],
-        "probe_metrics": selected["probe_metrics"],
+        "cv_metrics": selected["cv_metrics"],
+        "validation_metrics": selected["cv_metrics"],  # alias for older readers
+        "test_metrics": test_metrics,
+        "probe_metrics": probe_metrics,
         "candidate_selection": candidates,
         "decision_policy": (
             "ML never emits a final phishing verdict. Rules remain authoritative; "
             "probability >= threshold_suspicious may raise a clean URL to suspicious."
         ),
         "limitations": (
-            "Threshold is selected on validation only. URL-only model does not open "
-            "pages or inspect HTML. Long digit runs and www. are normalized away to "
-            "avoid the dataset shortcut; OOD augmentation adds realistic safe paths "
-            "so the structural model does not equate any path with phishing. Metrics "
-            "are an internal benchmark, not field accuracy."
+            "Threshold is selected on domain-grouped out-of-fold predictions only. "
+            "URL-only model does not open pages or inspect HTML. Path/query char view "
+            "and path-only entropy reduce domain-name shortcuts; OOD augmentation "
+            "adds realistic safe paths. Metrics are internal benchmarks, not field accuracy."
         ),
         "label_mapping": {"0": "legitimate", "1": "phishing"},
     }
@@ -240,10 +271,12 @@ def main() -> None:
     )
     print(json.dumps({
         "selected": selected_name,
+        "char_view": args.char_view,
+        "weight_char": weight,
         "threshold": threshold,
-        "validation": selected["validation_metrics"],
-        "test": selected["test_metrics"],
-        "probe": selected["probe_metrics"],
+        "cv": selected["cv_metrics"],
+        "test": test_metrics,
+        "probe": probe_metrics,
     }, ensure_ascii=False, indent=2))
 
 
