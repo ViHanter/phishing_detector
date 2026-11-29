@@ -7,6 +7,7 @@ from .dispatcher import detect_and_parse
 from .logger import logger
 from .config import ENABLE_EXPERIMENTAL_ML
 from .verdict_fusion import fuse_verdicts
+from .brand_typo import detect_brand_typo
 
 URL_SUSPICIOUS_FLAGS = ("is_ip_host", "shortener", "has_credentials", "is_idn", "non_standard_port")
 
@@ -35,6 +36,13 @@ def evaluate_reasons(obj_type: str, f) -> list[Reason]:
         if getattr(f, "has_credentials", False): reasons.append(Reason("URL_CREDENTIALS", "suspicious"))
         if getattr(f, "is_idn", False): reasons.append(Reason("URL_IDN", "suspicious"))
         if getattr(f, "non_standard_port", False): reasons.append(Reason("URL_PORT", "suspicious"))
+        checked_url = getattr(f, "base_url", "") or getattr(f, "raw", "")
+        if checked_url:
+            typo_target = detect_brand_typo(checked_url)
+            if typo_target:
+                reasons.append(
+                    Reason("BRAND_TYPO_DOMAIN", "suspicious", f"imitates={typo_target}")
+                )
 
     if obj_type == "js" and getattr(f, "looks_obfuscated", False):
         reasons.append(Reason("SUSPICIOUS_JS", "suspicious"))
