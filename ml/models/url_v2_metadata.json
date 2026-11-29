@@ -71,7 +71,7 @@
   "char_view": "path_query",
   "char_c": 4.0,
   "selected_candidate": "blend_char_0.10",
-  "selection_rule": "smallest char weight within 0.005 CV F1 of the best candidate",
+  "selection_rule": "smallest char weight >= 0.1 within 0.005 CV F1 of the best candidate",
   "threshold_suspicious": 0.7160000000000001,
   "threshold_phishing": 1.0,
   "validation_max_fpr_target": 0.006,

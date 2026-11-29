@@ -69,7 +69,9 @@ KNOWN_LEGITIMATE_DOMAINS = {
     "pypa.io", "python.org", "pypi.org", "readthedocs.io",
     "xtool.ru", "sky.pro", "ok.ru", "habr.ru", "habr.com",
     "firefox.com", "walmart.com", "audacityteam.org", "ruby-lang.org",
+    "dotabuff.com", "tiktok.com",
 }
+
 
 URL_TOKENS = {
     "token_login": ("login", "signin", "sign-in", "log-in"),

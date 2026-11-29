@@ -6,7 +6,7 @@ from components.scan_form import scan_url, scan_file
 from components.result_view import show_result
 from components.history_view import show_history
 
-st.set_option("client.toolbarMode", "minimal")
+st.set_option("client.toolbarMode", "normal")
 st.set_page_config(
     page_title="Phishing Detector",
     page_icon="static/favicon.svg",
@@ -16,8 +16,6 @@ st.set_page_config(
 APP_CSS = """
 <style>
   #stDeployButton,
-  [data-testid="stToolbar"],
-  [data-testid="stMainMenu"],
   [data-testid="stDecoration"] { display: none !important; }
 
   .block-container {
@@ -128,15 +126,17 @@ if api_ok:
         qwen_available = bool(qwen_data.get("available"))
     except requests.RequestException:
         qwen_available = False
-    st.sidebar.caption(
-        "Qwen3.5-4B доступен" if qwen_available else "Qwen3.5-4B недоступен"
-    )
 
+# No standalone Qwen caption: the checkbox itself is the only control/label,
+# and an unchecked box means no Qwen output is requested or displayed.
 use_qwen = st.sidebar.checkbox(
     "Qwen-оценка URL",
     value=qwen_available,
     disabled=not qwen_available,
-    help="Добавляет отдельный прогноз Qwen. Первый запрос может занять несколько минут.",
+    help=(
+        "Добавляет отдельный прогноз Qwen. Первый запрос может занять несколько минут."
+        if qwen_available else "Qwen недоступен."
+    ),
 )
 
 tab_url, tab_file, tab_history = st.tabs(["Ссылка", "Файл", "История"])
@@ -151,7 +151,7 @@ with tab_url:
                 st.error(f"Не удалось обратиться к API: {exc}")
             else:
                 if response.ok:
-                    show_result(response.json())
+                    show_result(response.json(), show_qwen=use_qwen)
                 else:
                     st.error(f"Ошибка API ({response.status_code}): {response.text}")
 

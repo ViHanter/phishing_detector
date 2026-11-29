@@ -129,6 +129,12 @@ def main() -> None:
     parser.add_argument("--cv-folds", type=int, default=5)
     parser.add_argument("--char-view", choices=("host_path", "path_query"), default="path_query")
     parser.add_argument("--char-c", type=float, default=4.0)
+    parser.add_argument(
+        "--min-char-weight",
+        type=float,
+        default=0.10,
+        help="Keep at least this much char signal: structural-only drifts on unseen paths.",
+    )
     args = parser.parse_args()
 
     mixed = args.data_dir / "qwen_url_mixed"
@@ -172,12 +178,14 @@ def main() -> None:
             "cv_metrics": cv_metrics,
         }
 
-    # Prefer the smallest char weight within 0.005 F1 of the best CV candidate:
-    # char n-grams are the least interpretable part of the blend.
+    # Prefer the smallest char weight within 0.005 F1 of the best CV candidate,
+    # but keep a nonzero char signal: structural-only overfits the path shapes
+    # of this dataset and drifts on unseen content URLs.
     best_f1 = max(item["cv_metrics"]["f1_score"] for item in candidates.values())
     practical = [
         (name, item) for name, item in candidates.items()
         if item["cv_metrics"]["f1_score"] >= best_f1 - 0.005
+        and item["weight_char"] >= args.min_char_weight
     ]
     selected_name, selected = min(
         practical, key=lambda item: (item[1]["weight_char"], -item[1]["cv_metrics"]["f1_score"])
@@ -238,7 +246,9 @@ def main() -> None:
         "char_view": args.char_view,
         "char_c": args.char_c,
         "selected_candidate": selected_name,
-        "selection_rule": "smallest char weight within 0.005 CV F1 of the best candidate",
+        "selection_rule": (
+            f"smallest char weight >= {args.min_char_weight} within 0.005 CV F1 of the best candidate"
+        ),
         "threshold_suspicious": threshold,
         "threshold_phishing": 1.0,
         "validation_max_fpr_target": args.max_fpr,

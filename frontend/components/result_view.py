@@ -10,7 +10,7 @@ VERDICTS = {
 }
 
 
-def show_result(result: dict):
+def show_result(result: dict, show_qwen: bool = True):
     verdict = result.get("verdict", "unknown")
     label, tone = VERDICTS.get(verdict, (verdict.upper(), "mute"))
 
@@ -37,7 +37,7 @@ def show_result(result: dict):
         )
         st.caption("Сигнал классификатора; финальный вердикт определяется правилами.")
 
-    qwen = result.get("qwen")
+    qwen = result.get("qwen") if show_qwen else None
     if qwen and qwen.get("available"):
         qverdict = escape(str(qwen.get("verdict", "?")))
         p = qwen.get("prob_phishing")
@@ -52,7 +52,7 @@ def show_result(result: dict):
             unsafe_allow_html=True,
         )
         st.caption(escape(note) if note else "Обоснование Qwen информационно; правила — главные.")
-    elif qwen and qwen.get("error"):
+    elif show_qwen and qwen and qwen.get("error"):
         st.caption(f"Qwen недоступен: {str(qwen['error'])[:120]}")
 
     reasons = result.get("reasons", [])
