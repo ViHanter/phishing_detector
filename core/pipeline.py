@@ -127,8 +127,26 @@ def analyze_object(data: bytes, filename: str = "", base_url: str = "") -> Analy
     if ENABLE_EXPERIMENTAL_ML and obj_type == "url" and not errors:
         try:
             from ml.model_registry import predict_url_features
+            from ml.url_v2 import extract_url_v2_features, has_structural_risk
             ml_payload = predict_url_features(asdict(features))
             if ml_payload is not None:
+                # Defense in depth: only an explicitly structural URL signal may
+                # raise a clean URL. Statistical shortcuts (length, entropy,
+                # n-grams) are informational and never change the verdict.
+                raw_url = getattr(features, "raw", "") or getattr(features, "base_url", "")
+                if not has_structural_risk(extract_url_v2_features(raw_url)):
+                    ml_payload = dict(ml_payload)
+                    ml_payload.update({
+                        "verdict": "clean",
+                        "probability": min(
+                            float(ml_payload.get("probability") or 0.0), 0.49
+                        ),
+                        "reason_codes": [],
+                        "top_features": [],
+                        "top_ngrams": [],
+                        "structural_risk": False,
+                        "gate_reason": "no_structural_risk",
+                    })
                 ml_verdict = ml_payload["verdict"]
                 if ml_verdict != "clean" and rule_verdict == "clean":
                     code = (

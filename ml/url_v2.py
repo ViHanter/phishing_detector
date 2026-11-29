@@ -14,6 +14,8 @@ from urllib.parse import parse_qsl, urlsplit
 
 import tldextract
 
+from kb.top_domains import is_top_domain
+
 _TLD = tldextract.TLDExtract(suffix_list_urls=[])
 
 BRAND_DOMAINS = {
@@ -120,6 +122,25 @@ URL_V2_FEATURE_NAMES = [
     "host_label_count", "registered_domain_len", "sld_len",
 ]
 
+# A structural risk gate: without at least one of these signals the URL-only
+# model is not allowed to raise a clean URL to suspicious. Length, entropy and
+# char n-grams alone are statistical shortcuts, not evidence of phishing.
+STRUCTURAL_RISK_FEATURES = (
+    "is_ip_host",
+    "shortener",
+    "has_credentials",
+    "is_idn",
+    "non_standard_port",
+    "brand_domain_mismatch",
+    *URL_TOKENS.keys(),
+)
+
+
+def has_structural_risk(features: dict[str, float]) -> bool:
+    """True when at least one explicitly whitelisted risk feature is active."""
+    return any(float(features.get(name, 0.0) or 0.0) > 0.0 for name in STRUCTURAL_RISK_FEATURES)
+
+
 REASON_CODES = {
     "token_login": "LOGIN_TOKEN_IN_URL",
     "token_secure": "SECURITY_TOKEN_IN_URL",
@@ -224,25 +245,35 @@ def _registered_domain(host: str) -> str:
     return ext.top_domain_under_public_suffix or ext.domain or host
 
 
-def is_known_legitimate_host(url: str) -> bool:
-    """True when a brand token appears on that brand's own registrable domain.
+def trusted_host_source(url: str) -> str:
+    """Return ``brand``, ``top_domain`` or an empty string for a capped host.
 
-    This is a static knowledge-base check, not a learned shortcut. It prevents
-    false positives on legitimate video/classroom paths while attacker hosts
-    such as ``github-verify.accounts-site.ru`` remain eligible for the signal.
+    The static brand KB still covers subdomains of explicitly known brands and
+    sites (``store.steampowered.com``). The Tranco/Majestic top-1M KB is more
+    conservative: only the apex and its ``www`` alias are capped, because
+    arbitrary subdomains of popular hosting domains can be attacker-controlled.
     """
     parts = urlsplit(_safe_url(url))
     host = (parts.hostname or "").lower()
     registered = _registered_domain(host)
+
     if registered in KNOWN_LEGITIMATE_DOMAINS:
-        return True
+        return "brand"
     hits = [brand for brand, domains in BRAND_DOMAINS.items() if brand in host]
-    if not hits:
-        return False
-    allowed = set()
-    for brand in hits:
-        allowed.update(BRAND_DOMAINS[brand])
-    return registered in allowed
+    if hits:
+        allowed = set()
+        for brand in hits:
+            allowed.update(BRAND_DOMAINS[brand])
+        if registered in allowed:
+            return "brand"
+    if is_top_domain(registered) and host in {registered, f"www.{registered}"}:
+        return "top_domain"
+    return ""
+
+
+def is_known_legitimate_host(url: str) -> bool:
+    """True when the URL host is covered by a static brand or top-domain KB."""
+    return bool(trusted_host_source(url))
 
 
 def extract_url_v2_features(url: str) -> dict[str, float]:
@@ -365,6 +396,8 @@ def top_char_contributions(url: str, char_model, top_k: int = 3, char_view: str 
 def reason_codes(features: dict[str, float], top_k: int = 3, url: str | None = None) -> list[dict]:
     """Reason codes backed by actually present structural features."""
     trusted = is_known_legitimate_host(url) if url else False
+    if trusted:
+        return []
     active = []
     for name, value in features.items():
         code = REASON_CODES.get(name)

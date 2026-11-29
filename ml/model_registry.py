@@ -10,8 +10,9 @@ from .url_v2 import (
     explain_url_v2,
     extract_url_v2_features,
     feature_vector,
-    is_known_legitimate_host,
+    has_structural_risk,
     normalize_char_input,
+    trusted_host_source,
 )
 
 V2_MODEL = "url_v2_model.pkl"
@@ -56,28 +57,43 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
     threshold = float(metadata.get("threshold_suspicious", 0.5))
     char_view = str(metadata.get("char_view", bundle.get("char_view", "host_path")))
 
+    features = extract_url_v2_features(url)
     raw_probability = (
         weight * float(char_model.predict_proba([normalize_char_input(url, char_view)])[0][1])
         + (1.0 - weight) * float(struct_model.predict_proba([feature_vector(url)])[0][1])
     )
     probability = raw_probability
-    trusted = is_known_legitimate_host(url)
 
-    # Static brand KB: a known brand on its own registrable domain is allowed,
-    # even when the path contains video ids, hyphens or login-like tokens.
+    source = trusted_host_source(url)
+    trusted = bool(source)
+    risky = has_structural_risk(features)
+    gated = not risky
+
+    # Static KB cap: known brands/sites and apex/www domains from the local
+    # Tranco/Majestic top-1M list never raise the verdict on their own.
     capped = trusted and raw_probability >= threshold
-    if capped:
+    if gated or capped:
         probability = min(probability, min(0.49, threshold - 0.05))
 
-    features = extract_url_v2_features(url)
     explanation = explain_url_v2(
-        url, features, probability, None if trusted else char_model, threshold,
+        url, features, probability, None if (trusted or gated) else char_model, threshold,
         char_view=char_view,
     )
     if capped:
-        explanation["explanation_ru"] += (
-            " Домен входит в базу известных брендов, поэтому сигнал не повышает вердикт."
+        kb_name = (
+            "известных брендов" if source == "brand"
+            else "популярных доменов Tranco/Majestic"
         )
+        explanation["explanation_ru"] += (
+            f" Домен входит в базу {kb_name}, поэтому сигнал не повышает вердикт."
+        )
+    if gated:
+        explanation["explanation_ru"] += (
+            " Структурных признаков риска не найдено, поэтому ML не повышает вердикт."
+        )
+        explanation["reason_codes"] = []
+        explanation["top_features"] = []
+        explanation["top_ngrams"] = []
 
     return {
         "model_family": "url_v2_classical",
@@ -85,7 +101,7 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
         "candidate": metadata.get("selected_candidate"),
         "verdict": "suspicious" if probability >= threshold else "clean",
         "probability": round(probability, 6),
-        "raw_probability": round(raw_probability, 6) if capped else None,
+        "raw_probability": round(raw_probability, 6) if (capped or gated) else None,
         "threshold_suspicious": threshold,
         "threshold_phishing": float(metadata.get("threshold_phishing", 1.0)),
         "explanation_ru": explanation["explanation_ru"],
@@ -93,6 +109,9 @@ def _predict_v2(bundle: dict, metadata: dict, url: str) -> dict:
         "top_features": explanation["top_features"],
         "top_ngrams": explanation["top_ngrams"],
         "trusted_brand_host": trusted,
+        "trusted_host_source": source or None,
+        "structural_risk": risky,
+        "gate_reason": "no_structural_risk" if gated else None,
     }
 
 
@@ -103,18 +122,29 @@ def _predict_legacy(model, metadata: dict, features: dict) -> dict:
         else float(features.get(name, 0) or 0)
         for name in URL_FEATURE_NAMES
     ]]
-    probability = float(model.predict_proba(vector)[0][1])
+    raw_probability = float(model.predict_proba(vector)[0][1])
+    probability = raw_probability
+    raw_url = str(features.get("raw") or "")
+    risky = has_structural_risk(extract_url_v2_features(raw_url)) if raw_url else False
+    gated = not risky
+    if gated:
+        probability = min(probability, 0.49)
     threshold = float(metadata.get("threshold_phishing", 0.7))
     suspicious = float(metadata.get("threshold_suspicious", threshold))
-    verdict = "phishing" if probability >= threshold else "suspicious" if probability >= suspicious else "clean"
+    verdict = "clean" if gated else (
+        "phishing" if probability >= threshold else "suspicious" if probability >= suspicious else "clean"
+    )
     return {
         "model_family": "url_legacy_8_features",
         "model_version": metadata.get("model_version", "url-legacy"),
         "verdict": verdict,
         "probability": round(probability, 6),
+        "raw_probability": round(raw_probability, 6) if gated else None,
         "explanation_ru": f"8-признаковая модель: вероятность фишинга {probability:.0%}.",
         "reason_codes": [],
         "trusted_brand_host": False,
+        "structural_risk": risky,
+        "gate_reason": "no_structural_risk" if gated else None,
     }
 
 

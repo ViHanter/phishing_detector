@@ -18,12 +18,16 @@ COPY requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=10001:10001 . .
+# docker-compose mounts a named volume over /app/kb, which would hide the baked
+# top-domain KB. Keep a second copy outside that mount and point the loader at it.
 RUN mkdir -p /app/storage /app/kb \
-    && chown -R 10001:10001 /app/storage /app/kb
+    && if [ -f /app/kb/top_domains.txt ]; then cp /app/kb/top_domains.txt /app/top_domains.txt; fi \
+    && chown -R 10001:10001 /app/storage /app/kb /app/top_domains.txt 2>/dev/null || chown -R 10001:10001 /app/storage /app/kb
 
 ENV MAX_UPLOAD_BYTES=10485760 \
     ENABLE_EXPERIMENTAL_ML=1 \
-    SCAN_HISTORY_DB=/app/storage/scans.sqlite3
+    SCAN_HISTORY_DB=/app/storage/scans.sqlite3 \
+    TOP_DOMAINS_FILE=/app/top_domains.txt
 
 USER 10001:10001
 EXPOSE 8000

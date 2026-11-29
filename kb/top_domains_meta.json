@@ -1,0 +1,9 @@
+{
+  "source": "Tranco top-1M (includes Majestic, Cisco Umbrella, Farsight, CRUX and Cloudflare Radar)",
+  "source_url": "https://tranco-list.eu/top-1m.csv.zip",
+  "list_id": "PY4VJ",
+  "downloaded_at": "2026-11-29T06:25:06.784206+00:00",
+  "domain_count": 1000000,
+  "format": "rank,domain",
+  "file": "kb/top_domains.txt"
+}

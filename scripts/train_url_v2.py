@@ -21,6 +21,8 @@ from sklearn.pipeline import make_pipeline
 
 from ml.save_model import save_json_artifact, save_model
 from ml.url_v2 import URL_V2_FEATURE_NAMES, feature_vector, normalize_char_input
+from scripts.evaluate_url_regression import evaluate as evaluate_url_regression
+from scripts.url_hard_negatives import REGRESSION_DOMAIN_RESERVE, build_hard_negatives
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATA = ROOT / "data" / "processed"
@@ -135,6 +137,18 @@ def main() -> None:
         default=0.10,
         help="Keep at least this much char signal: structural-only drifts on unseen paths.",
     )
+    parser.add_argument(
+        "--hard-negative-domains",
+        type=int,
+        default=500,
+        help="Number of popular domains used to generate benign hard negatives.",
+    )
+    parser.add_argument(
+        "--hard-negative-start-rank",
+        type=int,
+        default=REGRESSION_DOMAIN_RESERVE + 1,
+        help="Skip this many top ranks so the regression benchmark stays unseen.",
+    )
     args = parser.parse_args()
 
     mixed = args.data_dir / "qwen_url_mixed"
@@ -144,7 +158,11 @@ def main() -> None:
 
     # Cross-validation replaces the old single hold-out: train + val are pooled
     # and re-split by registrable domain, so no domain crosses a fold boundary.
-    cv_rows = splits["train"] + splits["val"]
+    hard_negatives = build_hard_negatives(
+        max_domains=args.hard_negative_domains,
+        start_rank=args.hard_negative_start_rank,
+    )
+    cv_rows = splits["train"] + splits["val"] + hard_negatives
     y_cv = np.asarray([int(row["label"]) for row in cv_rows], dtype=int)
     groups = np.asarray([str(row.get("domain") or "").strip() or "unknown" for row in cv_rows])
     cv_texts = [normalize_char_input(row["url"], args.char_view) for row in cv_rows]
@@ -231,12 +249,18 @@ def main() -> None:
         "feature_names": URL_V2_FEATURE_NAMES,
         "training_sources": [
             "data/processed/qwen_url_mixed/{train,val} pooled for GroupKFold CV",
+            f"Tranco/Majestic hard negatives: {args.hard_negative_domains} popular domains "
+            f"from rank {args.hard_negative_start_rank} with apex/www, /login, /verify, "
+            "/channels/123 and numeric paths",
             "data/processed/qwen_url_mixed/test.jsonl (report only)",
             "data/processed/qwen_url_ood/probe.jsonl (report only)",
         ],
         "split_strategy": "GroupKFold by registrable domain; zero train/validation domain overlap",
         "train_samples": len(splits["train"]),
         "validation_samples": len(splits["val"]),
+        "hard_negative_samples": len(hard_negatives),
+        "hard_negative_domains": args.hard_negative_domains,
+        "regression_domain_reserve": args.hard_negative_start_rank - 1,
         "cv_samples": len(cv_rows),
         "cv_folds": args.cv_folds,
         "cv_groups": int(len(set(groups))),
@@ -259,16 +283,24 @@ def main() -> None:
         "candidate_selection": candidates,
         "decision_policy": (
             "ML never emits a final phishing verdict. Rules remain authoritative; "
-            "probability >= threshold_suspicious may raise a clean URL to suspicious."
+            "probability >= threshold_suspicious may raise a clean URL to suspicious "
+            "only when at least one structural risk feature is present. Brand and "
+            "Tranco/Majestic apex/www hosts additionally cap the probability."
         ),
         "limitations": (
             "Threshold is selected on domain-grouped out-of-fold predictions only. "
             "URL-only model does not open pages or inspect HTML. Path/query char view "
             "and path-only entropy reduce domain-name shortcuts; OOD augmentation "
-            "adds realistic safe paths. Metrics are internal benchmarks, not field accuracy."
+            "and Tranco hard negatives add realistic safe paths. Metrics are internal "
+            "benchmarks, not field accuracy."
         ),
         "label_mapping": {"0": "legitimate", "1": "phishing"},
     }
+    # Save once so the regression evaluator loads the freshly trained model, then
+    # enrich the committed metadata/metrics with the measured popular-domain FP.
+    save_json_artifact(metadata, "url_v2_metadata.json")
+    regression_metrics = evaluate_url_regression()
+    metadata["regression_metrics"] = regression_metrics
     save_json_artifact(metadata, "url_v2_metadata.json")
     save_json_artifact(
         {
@@ -287,6 +319,11 @@ def main() -> None:
         "cv": selected["cv_metrics"],
         "test": test_metrics,
         "probe": probe_metrics,
+        "regression": {
+            "fpr_after_gate_and_cap": regression_metrics["fpr_after_gate_and_cap"],
+            "raw_model_fpr": regression_metrics["raw_model_fpr"],
+            "pass": regression_metrics["pass"],
+        },
     }, ensure_ascii=False, indent=2))
 
 

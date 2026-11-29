@@ -58,3 +58,6 @@ codes:
   - id: ML_URL_SIGNAL
     meaning: "URL-only ML-модель указала на риск; требуется дополнительная проверка"
     level: suspicious
+  - id: ML_URL_V2_SIGNAL
+    meaning: "V2 URL-модель указала на риск при наличии структурного признака; требуется дополнительная проверка"
+    level: suspicious

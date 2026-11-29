@@ -16,8 +16,12 @@ services:
       ENABLE_QWEN: "1"
       QWEN_SERVICE_URL: http://qwen-api:8001
       QWEN_TIMEOUT_SECONDS: "300"
+      TOP_DOMAINS_FILE: /app/top_domains.txt
     volumes:
       - kb_data:/app/kb
+      # The named volume can be older than the image; pin the Python module
+      # so the top-domain KB loader is always importable at runtime.
+      - ./kb/top_domains.py:/app/kb/top_domains.py:ro
       - scan_data:/app/storage
     read_only: true
     tmpfs:

@@ -1,124 +1,124 @@
 {
-  "selected": "blend_char_0.10",
-  "threshold": 0.7160000000000001,
+  "selected": "blend_char_0.15",
+  "threshold": 0.662,
   "candidates": {
     "struct_gradient_boosting": {
       "weight_char": 0.0,
-      "threshold": 0.779,
+      "threshold": 0.7350000000000001,
       "cv_metrics": {
-        "accuracy": 0.986217,
-        "precision": 0.993905,
-        "recall_threats": 0.978433,
-        "f1_score": 0.986109,
-        "fp_alert_on_clean": 180,
+        "accuracy": 0.983892,
+        "precision": 0.992851,
+        "recall_threats": 0.9721,
+        "f1_score": 0.982366,
+        "fp_alert_on_clean": 210,
         "fp_phishing_on_clean": 0,
         "fpr_on_clean": 0.006,
-        "fn_on_phishing": 647,
+        "fn_on_phishing": 837,
         "confusion_matrix": {
-          "tp": 29353,
-          "tn": 29820,
-          "fp": 180,
-          "fn": 647
+          "tp": 29163,
+          "tn": 34790,
+          "fp": 210,
+          "fn": 837
         }
       }
     },
     "blend_char_0.10": {
       "weight_char": 0.1,
-      "threshold": 0.7160000000000001,
+      "threshold": 0.685,
       "cv_metrics": {
-        "accuracy": 0.987767,
-        "precision": 0.993924,
-        "recall_threats": 0.981533,
-        "f1_score": 0.98769,
-        "fp_alert_on_clean": 180,
+        "accuracy": 0.984938,
+        "precision": 0.992934,
+        "recall_threats": 0.9743,
+        "f1_score": 0.983529,
+        "fp_alert_on_clean": 208,
         "fp_phishing_on_clean": 0,
-        "fpr_on_clean": 0.006,
-        "fn_on_phishing": 554,
+        "fpr_on_clean": 0.005943,
+        "fn_on_phishing": 771,
         "confusion_matrix": {
-          "tp": 29446,
-          "tn": 29820,
-          "fp": 180,
-          "fn": 554
+          "tp": 29229,
+          "tn": 34792,
+          "fp": 208,
+          "fn": 771
         }
       }
     },
     "blend_char_0.15": {
       "weight_char": 0.15,
-      "threshold": 0.685,
+      "threshold": 0.662,
       "cv_metrics": {
-        "accuracy": 0.98855,
-        "precision": 0.993934,
-        "recall_threats": 0.9831,
-        "f1_score": 0.988487,
-        "fp_alert_on_clean": 180,
+        "accuracy": 0.9854,
+        "precision": 0.992874,
+        "recall_threats": 0.975367,
+        "f1_score": 0.984043,
+        "fp_alert_on_clean": 210,
         "fp_phishing_on_clean": 0,
         "fpr_on_clean": 0.006,
-        "fn_on_phishing": 507,
+        "fn_on_phishing": 739,
         "confusion_matrix": {
-          "tp": 29493,
-          "tn": 29820,
-          "fp": 180,
-          "fn": 507
+          "tp": 29261,
+          "tn": 34790,
+          "fp": 210,
+          "fn": 739
         }
       }
     },
     "blend_char_0.25": {
       "weight_char": 0.25,
-      "threshold": 0.6240000000000001,
+      "threshold": 0.6110000000000001,
       "cv_metrics": {
-        "accuracy": 0.989567,
-        "precision": 0.993946,
-        "recall_threats": 0.985133,
-        "f1_score": 0.98952,
-        "fp_alert_on_clean": 180,
+        "accuracy": 0.986508,
+        "precision": 0.992925,
+        "recall_threats": 0.977733,
+        "f1_score": 0.985271,
+        "fp_alert_on_clean": 209,
         "fp_phishing_on_clean": 0,
-        "fpr_on_clean": 0.006,
-        "fn_on_phishing": 446,
+        "fpr_on_clean": 0.005971,
+        "fn_on_phishing": 668,
         "confusion_matrix": {
-          "tp": 29554,
-          "tn": 29820,
-          "fp": 180,
-          "fn": 446
+          "tp": 29332,
+          "tn": 34791,
+          "fp": 209,
+          "fn": 668
         }
       }
     },
     "blend_char_0.50": {
       "weight_char": 0.5,
-      "threshold": 0.5,
+      "threshold": 0.531,
       "cv_metrics": {
-        "accuracy": 0.9925,
-        "precision": 0.994909,
-        "recall_threats": 0.990067,
-        "f1_score": 0.992482,
-        "fp_alert_on_clean": 152,
+        "accuracy": 0.989785,
+        "precision": 0.994672,
+        "recall_threats": 0.983133,
+        "f1_score": 0.988869,
+        "fp_alert_on_clean": 158,
         "fp_phishing_on_clean": 0,
-        "fpr_on_clean": 0.005067,
-        "fn_on_phishing": 298,
+        "fpr_on_clean": 0.004514,
+        "fn_on_phishing": 506,
         "confusion_matrix": {
-          "tp": 29702,
-          "tn": 29848,
-          "fp": 152,
-          "fn": 298
+          "tp": 29494,
+          "tn": 34842,
+          "fp": 158,
+          "fn": 506
         }
       }
     },
     "char_tfidf_logreg": {
       "weight_char": 1.0,
-      "threshold": 0.897,
+      "threshold": 0.506,
       "cv_metrics": {
-        "accuracy": 0.647333,
-        "precision": 0.980644,
-        "recall_threats": 0.3006,
-        "f1_score": 0.460149,
-        "fp_alert_on_clean": 178,
+        "accuracy": 0.700492,
+        "precision": 0.982323,
+        "recall_threats": 0.3575,
+        "f1_score": 0.524219,
+        "fp_alert_on_clean": 193,
         "fp_phishing_on_clean": 0,
-        "fpr_on_clean": 0.005933,
-        "fn_on_phishing": 20982,
+        "fpr_on_clean": 0.005514,
+        "fn_on_phishing": 19275,
         "confusion_matrix": {
-          "tp": 9018,
-          "tn": 29822,
-          "fp": 178,
-          "fn": 20982
+          "tp": 10725,
+          "tn": 34807,
+          "fp": 193,
+          "fn": 19275
         }
       }
     }
@@ -181,216 +181,242 @@
     ],
     "training_sources": [
       "data/processed/qwen_url_mixed/{train,val} pooled for GroupKFold CV",
+      "Tranco/Majestic hard negatives: 500 popular domains from rank 101 with apex/www, /login, /verify, /channels/123 and numeric paths",
       "data/processed/qwen_url_mixed/test.jsonl (report only)",
       "data/processed/qwen_url_ood/probe.jsonl (report only)"
     ],
     "split_strategy": "GroupKFold by registrable domain; zero train/validation domain overlap",
     "train_samples": 52000,
     "validation_samples": 8000,
-    "cv_samples": 60000,
+    "hard_negative_samples": 5000,
+    "hard_negative_domains": 500,
+    "regression_domain_reserve": 100,
+    "cv_samples": 65000,
     "cv_folds": 5,
-    "cv_groups": 33509,
+    "cv_groups": 33936,
     "test_samples": 8000,
     "probe_samples": 2000,
-    "blend_weight_char": 0.1,
+    "blend_weight_char": 0.15,
     "char_view": "path_query",
     "char_c": 4.0,
-    "selected_candidate": "blend_char_0.10",
+    "selected_candidate": "blend_char_0.15",
     "selection_rule": "smallest char weight >= 0.1 within 0.005 CV F1 of the best candidate",
-    "threshold_suspicious": 0.7160000000000001,
+    "threshold_suspicious": 0.662,
     "threshold_phishing": 1.0,
     "validation_max_fpr_target": 0.006,
     "cv_metrics": {
-      "accuracy": 0.987767,
-      "precision": 0.993924,
-      "recall_threats": 0.981533,
-      "f1_score": 0.98769,
-      "fp_alert_on_clean": 180,
+      "accuracy": 0.9854,
+      "precision": 0.992874,
+      "recall_threats": 0.975367,
+      "f1_score": 0.984043,
+      "fp_alert_on_clean": 210,
       "fp_phishing_on_clean": 0,
       "fpr_on_clean": 0.006,
-      "fn_on_phishing": 554,
+      "fn_on_phishing": 739,
       "confusion_matrix": {
-        "tp": 29446,
-        "tn": 29820,
-        "fp": 180,
-        "fn": 554
+        "tp": 29261,
+        "tn": 34790,
+        "fp": 210,
+        "fn": 739
       }
     },
     "validation_metrics": {
-      "accuracy": 0.987767,
-      "precision": 0.993924,
-      "recall_threats": 0.981533,
-      "f1_score": 0.98769,
-      "fp_alert_on_clean": 180,
+      "accuracy": 0.9854,
+      "precision": 0.992874,
+      "recall_threats": 0.975367,
+      "f1_score": 0.984043,
+      "fp_alert_on_clean": 210,
       "fp_phishing_on_clean": 0,
       "fpr_on_clean": 0.006,
-      "fn_on_phishing": 554,
+      "fn_on_phishing": 739,
       "confusion_matrix": {
-        "tp": 29446,
-        "tn": 29820,
-        "fp": 180,
-        "fn": 554
+        "tp": 29261,
+        "tn": 34790,
+        "fp": 210,
+        "fn": 739
       }
     },
     "test_metrics": {
-      "accuracy": 0.990625,
-      "precision": 0.998476,
-      "recall_threats": 0.98275,
-      "f1_score": 0.990551,
-      "fp_alert_on_clean": 6,
+      "accuracy": 0.989875,
+      "precision": 0.998981,
+      "recall_threats": 0.98075,
+      "f1_score": 0.989782,
+      "fp_alert_on_clean": 4,
       "fp_phishing_on_clean": 0,
-      "fpr_on_clean": 0.0015,
-      "fn_on_phishing": 69,
+      "fpr_on_clean": 0.001,
+      "fn_on_phishing": 77,
       "confusion_matrix": {
-        "tp": 3931,
-        "tn": 3994,
-        "fp": 6,
-        "fn": 69
+        "tp": 3923,
+        "tn": 3996,
+        "fp": 4,
+        "fn": 77
       }
     },
     "probe_metrics": {
-      "accuracy": 0.995,
-      "precision": 0.990099,
+      "accuracy": 0.9965,
+      "precision": 0.993049,
       "recall_threats": 1.0,
-      "f1_score": 0.995025,
-      "fp_alert_on_clean": 10,
+      "f1_score": 0.996512,
+      "fp_alert_on_clean": 7,
       "fp_phishing_on_clean": 0,
-      "fpr_on_clean": 0.01,
+      "fpr_on_clean": 0.007,
       "fn_on_phishing": 0,
       "confusion_matrix": {
         "tp": 1000,
-        "tn": 990,
-        "fp": 10,
+        "tn": 993,
+        "fp": 7,
         "fn": 0
       }
     },
     "candidate_selection": {
       "struct_gradient_boosting": {
         "weight_char": 0.0,
-        "threshold": 0.779,
+        "threshold": 0.7350000000000001,
         "cv_metrics": {
-          "accuracy": 0.986217,
-          "precision": 0.993905,
-          "recall_threats": 0.978433,
-          "f1_score": 0.986109,
-          "fp_alert_on_clean": 180,
+          "accuracy": 0.983892,
+          "precision": 0.992851,
+          "recall_threats": 0.9721,
+          "f1_score": 0.982366,
+          "fp_alert_on_clean": 210,
           "fp_phishing_on_clean": 0,
           "fpr_on_clean": 0.006,
-          "fn_on_phishing": 647,
+          "fn_on_phishing": 837,
           "confusion_matrix": {
-            "tp": 29353,
-            "tn": 29820,
-            "fp": 180,
-            "fn": 647
+            "tp": 29163,
+            "tn": 34790,
+            "fp": 210,
+            "fn": 837
           }
         }
       },
       "blend_char_0.10": {
         "weight_char": 0.1,
-        "threshold": 0.7160000000000001,
+        "threshold": 0.685,
         "cv_metrics": {
-          "accuracy": 0.987767,
-          "precision": 0.993924,
-          "recall_threats": 0.981533,
-          "f1_score": 0.98769,
-          "fp_alert_on_clean": 180,
+          "accuracy": 0.984938,
+          "precision": 0.992934,
+          "recall_threats": 0.9743,
+          "f1_score": 0.983529,
+          "fp_alert_on_clean": 208,
           "fp_phishing_on_clean": 0,
-          "fpr_on_clean": 0.006,
-          "fn_on_phishing": 554,
+          "fpr_on_clean": 0.005943,
+          "fn_on_phishing": 771,
           "confusion_matrix": {
-            "tp": 29446,
-            "tn": 29820,
-            "fp": 180,
-            "fn": 554
+            "tp": 29229,
+            "tn": 34792,
+            "fp": 208,
+            "fn": 771
           }
         }
       },
       "blend_char_0.15": {
         "weight_char": 0.15,
-        "threshold": 0.685,
+        "threshold": 0.662,
         "cv_metrics": {
-          "accuracy": 0.98855,
-          "precision": 0.993934,
-          "recall_threats": 0.9831,
-          "f1_score": 0.988487,
-          "fp_alert_on_clean": 180,
+          "accuracy": 0.9854,
+          "precision": 0.992874,
+          "recall_threats": 0.975367,
+          "f1_score": 0.984043,
+          "fp_alert_on_clean": 210,
           "fp_phishing_on_clean": 0,
           "fpr_on_clean": 0.006,
-          "fn_on_phishing": 507,
+          "fn_on_phishing": 739,
           "confusion_matrix": {
-            "tp": 29493,
-            "tn": 29820,
-            "fp": 180,
-            "fn": 507
+            "tp": 29261,
+            "tn": 34790,
+            "fp": 210,
+            "fn": 739
           }
         }
       },
       "blend_char_0.25": {
         "weight_char": 0.25,
-        "threshold": 0.6240000000000001,
+        "threshold": 0.6110000000000001,
         "cv_metrics": {
-          "accuracy": 0.989567,
-          "precision": 0.993946,
-          "recall_threats": 0.985133,
-          "f1_score": 0.98952,
-          "fp_alert_on_clean": 180,
+          "accuracy": 0.986508,
+          "precision": 0.992925,
+          "recall_threats": 0.977733,
+          "f1_score": 0.985271,
+          "fp_alert_on_clean": 209,
           "fp_phishing_on_clean": 0,
-          "fpr_on_clean": 0.006,
-          "fn_on_phishing": 446,
+          "fpr_on_clean": 0.005971,
+          "fn_on_phishing": 668,
           "confusion_matrix": {
-            "tp": 29554,
-            "tn": 29820,
-            "fp": 180,
-            "fn": 446
+            "tp": 29332,
+            "tn": 34791,
+            "fp": 209,
+            "fn": 668
           }
         }
       },
       "blend_char_0.50": {
         "weight_char": 0.5,
-        "threshold": 0.5,
+        "threshold": 0.531,
         "cv_metrics": {
-          "accuracy": 0.9925,
-          "precision": 0.994909,
-          "recall_threats": 0.990067,
-          "f1_score": 0.992482,
-          "fp_alert_on_clean": 152,
+          "accuracy": 0.989785,
+          "precision": 0.994672,
+          "recall_threats": 0.983133,
+          "f1_score": 0.988869,
+          "fp_alert_on_clean": 158,
           "fp_phishing_on_clean": 0,
-          "fpr_on_clean": 0.005067,
-          "fn_on_phishing": 298,
+          "fpr_on_clean": 0.004514,
+          "fn_on_phishing": 506,
           "confusion_matrix": {
-            "tp": 29702,
-            "tn": 29848,
-            "fp": 152,
-            "fn": 298
+            "tp": 29494,
+            "tn": 34842,
+            "fp": 158,
+            "fn": 506
           }
         }
       },
       "char_tfidf_logreg": {
         "weight_char": 1.0,
-        "threshold": 0.897,
+        "threshold": 0.506,
         "cv_metrics": {
-          "accuracy": 0.647333,
-          "precision": 0.980644,
-          "recall_threats": 0.3006,
-          "f1_score": 0.460149,
-          "fp_alert_on_clean": 178,
+          "accuracy": 0.700492,
+          "precision": 0.982323,
+          "recall_threats": 0.3575,
+          "f1_score": 0.524219,
+          "fp_alert_on_clean": 193,
           "fp_phishing_on_clean": 0,
-          "fpr_on_clean": 0.005933,
-          "fn_on_phishing": 20982,
+          "fpr_on_clean": 0.005514,
+          "fn_on_phishing": 19275,
           "confusion_matrix": {
-            "tp": 9018,
-            "tn": 29822,
-            "fp": 178,
-            "fn": 20982
+            "tp": 10725,
+            "tn": 34807,
+            "fp": 193,
+            "fn": 19275
           }
         }
       }
     },
-    "decision_policy": "ML never emits a final phishing verdict. Rules remain authoritative; probability >= threshold_suspicious may raise a clean URL to suspicious.",
-    "limitations": "Threshold is selected on domain-grouped out-of-fold predictions only. URL-only model does not open pages or inspect HTML. Path/query char view and path-only entropy reduce domain-name shortcuts; OOD augmentation adds realistic safe paths. Metrics are internal benchmarks, not field accuracy.",
+    "decision_policy": "ML never emits a final phishing verdict. Rules remain authoritative; probability >= threshold_suspicious may raise a clean URL to suspicious only when at least one structural risk feature is present. Brand and Tranco/Majestic apex/www hosts additionally cap the probability.",
+    "limitations": "Threshold is selected on domain-grouped out-of-fold predictions only. URL-only model does not open pages or inspect HTML. Path/query char view and path-only entropy reduce domain-name shortcuts; OOD augmentation and Tranco hard negatives add realistic safe paths. Metrics are internal benchmarks, not field accuracy.",
     "label_mapping": {
       "0": "legitimate",
       "1": "phishing"
+    },
+    "regression_metrics": {
+      "dataset": "tests\\data\\popular_urls_regression.jsonl",
+      "samples": 300,
+      "unique_domains": 100,
+      "target_max_fp_rate": 0.05,
+      "fp_after_gate_and_cap": 0,
+      "fpr_after_gate_and_cap": 0.0,
+      "raw_model_fp": 4,
+      "raw_model_fpr": 0.013333,
+      "gated_samples": 199,
+      "capped_samples": 15,
+      "verdict_counts": {
+        "clean": 300
+      },
+      "variant_counts": {
+        "apex": 100,
+        "www": 100,
+        "risky_path": 100
+      },
+      "pass": true,
+      "false_positive_examples": []
     }
   }
 }

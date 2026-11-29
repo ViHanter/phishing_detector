@@ -1,0 +1,22 @@
+{
+  "dataset": "tests\\data\\popular_urls_regression.jsonl",
+  "samples": 300,
+  "unique_domains": 100,
+  "target_max_fp_rate": 0.05,
+  "fp_after_gate_and_cap": 0,
+  "fpr_after_gate_and_cap": 0.0,
+  "raw_model_fp": 4,
+  "raw_model_fpr": 0.013333,
+  "gated_samples": 199,
+  "capped_samples": 15,
+  "verdict_counts": {
+    "clean": 300
+  },
+  "variant_counts": {
+    "apex": 100,
+    "www": 100,
+    "risky_path": 100
+  },
+  "pass": true,
+  "false_positive_examples": []
+}
