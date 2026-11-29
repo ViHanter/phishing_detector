@@ -2,7 +2,7 @@
   "source": "static popular-domain allowlist + generated brand-impersonation negatives",
   "base_splits": "data\\processed\\qwen_url",
   "seed": 42,
-  "generated_groups": 780,
+  "generated_groups": 790,
   "domain_overlap_with_base": 0,
   "probe_domains_are_unseen": true,
   "splits": {
@@ -12,7 +12,7 @@
         "0": 6000,
         "1": 6000
       },
-      "domains": 464
+      "domains": 472
     },
     "val": {
       "rows": 3000,
@@ -28,7 +28,7 @@
         "0": 1500,
         "1": 1500
       },
-      "domains": 88
+      "domains": 90
     },
     "probe": {
       "rows": 2000,

@@ -170,6 +170,12 @@ sentry.io www.sentry.io
 circleci.com www.circleci.com
 travis-ci.com www.travis-ci.com
 teamcity.com www.teamcity.com
+pip.pypa.io pypa.io www.pypa.io pypi.org www.pypi.org docs.python.org www.python.org python.org files.pythonhosted.org
+xtool.ru www.xtool.ru sky.pro www.sky.pro go.sky.pro
+readthedocs.io docs.readthedocs.io www.readthedocs.io
+developer.mozilla.org developers.google.com
+numpy.org www.numpy.org pandas.pydata.org
+fastapi.tiangolo.com flask.palletsprojects.com django.org
 """.split()
 
 PROBE_DOMAINS = """
@@ -240,6 +246,42 @@ SAFE_PATHS = [
     "/account/verify", "/security/check", "/password/reset", "/support/ticket",
     "/help/faq", "/docs/api", "/status/health", "/auth/google", "/auth/callback",
     "/blog", "/about", "/contact", "/careers", "/terms", "/legal/privacy",
+    # Realistic documentation/article/tool paths. PhiUSIIL safe URLs are mostly
+    # bare domains, so without these the structural model learns "path => threat".
+    "/en/stable/cli/pip_list/",
+    "/en/stable/cli/pip_install/",
+    "/en/stable/reference/pip_show/",
+    "/docs/en/stable/cli/module_name/",
+    "/docs/api/v2/reference/endpoint_name/",
+    "/reference/python-module-version/",
+    "/v/python-module-version/",
+    "/v1/python_module_version/",
+    "/api/python-module-version/",
+    "/tools/python-module-version/",
+    "/tools/version-checker/python-module/",
+    "/blog/2025/04/python-module-version/",
+    "/blog/posts/how-to-check-module-version/",
+    "/articles/python-module-version/",
+    "/wiki/Python_module_version",
+    "/wiki/en/python_module_version",
+    "/questions/12345678/python-module-version/",
+    "/qa/python-module-version/",
+    "/seo-banner-top-wiki-englishtest",
+    "/seo-banner/top-wiki-englishtest/",
+    "/catalog/python-module-version/",
+    "/product/python-module-version/",
+    "/search?q=python+module+version",
+    "/help/en/stable/cli/pip_list/",
+    "/support/en/stable/cli/pip_list/",
+    "/status/en/stable/cli/pip_list/",
+    "/user/guide/python-module-version/",
+    "/docs/guide/python-module-version/",
+    "/en/latest/guide/python_module_version/",
+    "/video/220754053_456246717/",
+    "/video/1234567890abcdef/",
+    "/watch?v=abc123DEF456",
+    "/en/stable/cli/pip_list/?utm_source=docs&utm_medium=search",
+    "/v/python-module-version/?ref=search",
 ]
 
 QUOTAS = {

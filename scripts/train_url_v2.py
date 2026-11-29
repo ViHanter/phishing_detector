@@ -222,7 +222,9 @@ def main() -> None:
         "limitations": (
             "Threshold is selected on validation only. URL-only model does not open "
             "pages or inspect HTML. Long digit runs and www. are normalized away to "
-            "avoid the dataset shortcut; reason codes remain deterministic."
+            "avoid the dataset shortcut; OOD augmentation adds realistic safe paths "
+            "so the structural model does not equate any path with phishing. Metrics "
+            "are an internal benchmark, not field accuracy."
         ),
         "label_mapping": {"0": "legitimate", "1": "phishing"},
     }
