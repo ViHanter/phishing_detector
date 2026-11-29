@@ -7,8 +7,8 @@
 3. `core.dispatcher.detect_and_parse` определяет тип объекта и вызывает существующий статический парсер.
 4. `core.pipeline.evaluate_reasons` применяет детерминированные признаки.
 5. Для URL доступны признаки `is_ip_host`, `shortener`, `has_credentials`, `is_idn`, `non_standard_port`.
-6. URL-only 8-признаковая модель запускается при `ENABLE_EXPERIMENTAL_ML=1` (по умолчанию включён); если артефакт отсутствует, сервис продолжает работать по правилам.
-7. По запросу `include_qwen=true` основной API через `api/routes/qwen.py` вызывает отдельный `qwen-api`, добавляет в ответ поле `qwen` и, при прогнозе `phishing`, повышает чистый вердикт до `suspicious` с признаком `QWEN_URL_SIGNAL`. Qwen не может отменить срабатывание правил.
+6. Классическая URL-модель `url-v2-classical-1.0` запускается при `ENABLE_EXPERIMENTAL_ML=1` (по умолчанию включён); 8-признаковая модель остаётся fallback. Если артефактов нет, сервис работает по правилам.
+7. По запросу `include_qwen=true` основной API через `api/routes/qwen.py` вызывает отдельный `qwen-api` и добавляет информационное поле `qwen`. Qwen не меняет вердикт и не добавляет reason codes.
 8. `core.verdict_fusion` не позволяет экспериментальной ML-модели понизить вердикт правил или самостоятельно выдать `phishing`; ее сильный сигнал может повысить `clean` до `suspicious`.
 9. Результат сохраняется в SQLite `storage/scans.sqlite3`; существующая база знаний `kb/phishing.db` остается отдельной.
 

@@ -22,6 +22,21 @@ def show_result(result: dict):
         sha = result.get("sha256", "")
         st.caption(f"Тип: {result.get('type', '?')} · SHA-256: `{sha[:12]}…`")
 
+    ml = result.get("ml")
+    if ml and ml.get("model_family"):
+        mp = ml.get("probability")
+        mv = escape(str(ml.get("verdict", "?")))
+        mtone = "warn" if ml.get("verdict") != "clean" else "ok"
+        mp_text = f" · p={mp:.4f}" if isinstance(mp, (int, float)) else ""
+        explanation = escape(str(ml.get("explanation_ru", "")))
+        expl_text = f" — {explanation}" if explanation else ""
+        st.markdown(
+            f'<div class="ml-line"><span class="dot {mtone}"></span>'
+            f"<strong>URL ML:</strong> {mv}{mp_text}{expl_text}</div>",
+            unsafe_allow_html=True,
+        )
+        st.caption("Сигнал классификатора; финальный вердикт определяется правилами.")
+
     qwen = result.get("qwen")
     if qwen and qwen.get("available"):
         qverdict = escape(str(qwen.get("verdict", "?")))
@@ -48,7 +63,13 @@ def show_result(result: dict):
                     f"- `{reason.get('code')}` — {reason.get('level')}: "
                     f"{reason.get('evidence', '')}"
                 )
-            if any(reason.get("code") == "ML_URL_SIGNAL" for reason in reasons):
+            codes = {reason.get("code") for reason in reasons}
+            if "ML_URL_V2_SIGNAL" in codes:
+                st.caption(
+                    "ML_URL_V2_SIGNAL — сигнал классического URL-классификатора; "
+                    "повышает подозрение, но не подтверждает фишинг отдельно."
+                )
+            elif "ML_URL_SIGNAL" in codes:
                 st.caption(
                     "ML_URL_SIGNAL — сигнал 8-признаковой модели; повышает подозрение, "
                     "но не подтверждает фишинг отдельно."

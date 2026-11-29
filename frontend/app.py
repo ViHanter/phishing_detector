@@ -81,7 +81,7 @@ APP_CSS = """
   section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { font-size: 1rem !important; }
 
   .verdict-line strong { font-size: 1.3rem; letter-spacing: -0.01em; }
-  .qwen-line { margin-top: 0.85rem; font-size: 1.0625rem; }
+  .ml-line, .qwen-line { margin-top: 0.85rem; font-size: 1.0625rem; }
 
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.55rem; vertical-align: middle; }
   .dot.bad { background: #F87171; }

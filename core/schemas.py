@@ -15,3 +15,4 @@ class AnalysisResult:
     reasons: list[Reason] = field(default_factory=list)
     features: dict[str, Any] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
+    ml: dict[str, Any] | None = None

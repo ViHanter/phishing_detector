@@ -165,22 +165,19 @@ model with the LoRA adapter disabled: the adapter was trained to emit only the
 label token, so continuing generation through it gives degenerate text. The
 explanation is informational and can be wrong; it does not affect the verdict.
 
-Rules remain authoritative: Qwen never clears a rule match and never
-independently changes the final verdict to `phishing`. When the rules say
-`clean` and Qwen says `phishing`, the final verdict becomes `suspicious` with
-reason `QWEN_URL_SIGNAL` only if the URL also has structural risk evidence:
-a login/secure-like token, subdomains together with a hyphen in the
-registrable domain, or one of the deterministic flags (IP host, shortener,
-credentials, IDN, non-standard port).
+Rules remain authoritative and Qwen is now **informational only**: it never
+clears a rule match, never adds a reason code and never changes the final
+verdict. The final verdict is produced by deterministic rules plus the
+classical URL classifier (see `docs/dataset-and-model.md`). `QWEN_URL_SIGNAL`
+is no longer emitted.
 
 Long path ids, a missing `www.` and a bare domain are deliberately **not**
 treated as evidence: the adapter learned these as shortcuts from the training
 data and overreacts to legitimate video URLs such as `vkvideo.ru/...`,
-`vk.com/...` and `rutube.ru/...`. When Qwen says `phishing` without structural
-evidence, the response keeps the rule verdict and adds
-`qwen.signal_supported: false` plus a short `qwen.note`; the UI shows the Qwen
-dot as neutral. The explanation is also replaced with an honest fallback
-instead of a hallucinated story about "subdomain masking".
+`vk.com/...` and `rutube.ru/...`. The scan response adds
+`qwen.signal_supported` and a short `qwen.note`; the UI shows the Qwen dot as
+neutral. When structural evidence is absent, the explanation is replaced with
+an honest fallback instead of a hallucinated story about "subdomain masking".
 
 The proxy degrades gracefully. If the Qwen container is absent, still loading
 or out of memory, `/api/v1/qwen/status` reports `available: false` and the
@@ -225,7 +222,8 @@ Manual checks with fresh patterns not produced by the generator (for example
 `https://www.adobe.com/login`) were classified correctly. Through the web API,
 `github.com`, `classroom.google.com`, `example.com`, `adobe.com/login` and
 `figma.com/verify` now return `clean`; the original phishing sample and fresh
-brand-impersonation URLs still raise `QWEN_URL_SIGNAL`.
+brand-impersonation URLs still get a high `qwen.prob_phishing`, but the final
+verdict is produced by rules and the classical URL classifier.
 
 Artifacts:
 

@@ -115,15 +115,23 @@ def analyze_object(data: bytes, filename: str = "", base_url: str = "") -> Analy
 
     # 5. Дополнительный URL-only ML. Правила остаются авторитетными; ML может только повысить подозрительность.
     ml_verdict = None
+    ml_payload = None
     if ENABLE_EXPERIMENTAL_ML and obj_type == "url" and not errors:
         try:
             from ml.model_registry import predict_url_features
-            ml_result = predict_url_features(asdict(features))
-            if ml_result is not None:
-                ml_verdict = ml_result["verdict"]
-                if ml_verdict == "phishing" and rule_verdict == "clean":
-                    reasons.append(Reason("ML_URL_SIGNAL", "suspicious",
-                                          f"url_model_probability={ml_result['probability']:.4f}"))
+            ml_payload = predict_url_features(asdict(features))
+            if ml_payload is not None:
+                ml_verdict = ml_payload["verdict"]
+                if ml_verdict != "clean" and rule_verdict == "clean":
+                    code = (
+                        "ML_URL_V2_SIGNAL"
+                        if ml_payload.get("model_family") == "url_v2_classical"
+                        else "ML_URL_SIGNAL"
+                    )
+                    evidence = ml_payload.get("explanation_ru") or (
+                        f"url_model_probability={ml_payload['probability']:.4f}"
+                    )
+                    reasons.append(Reason(code, "suspicious", evidence))
         except Exception as e:
             errors.append(f"url_ml_error: {e}")
 
@@ -143,5 +151,6 @@ def analyze_object(data: bytes, filename: str = "", base_url: str = "") -> Analy
         verdict=verdict,
         reasons=reasons,
         features=asdict(features) if hasattr(features, "__dataclass_fields__") else {},
-        errors=errors
+        errors=errors,
+        ml=ml_payload,
     )
