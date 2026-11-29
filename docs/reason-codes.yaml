@@ -55,6 +55,9 @@ codes:
   - id: URL_PORT
     meaning: "Используется нестандартный порт URL"
     level: suspicious
+  - id: BRAND_TYPO_DOMAIN
+    meaning: "Регистрируемый домен отличается от известного бренда на одну опечатку; подозрение, не подтвержденный фишинг"
+    level: suspicious
   - id: ML_URL_SIGNAL
     meaning: "URL-only ML-модель указала на риск; требуется дополнительная проверка"
     level: suspicious

@@ -1,13 +1,13 @@
 """FastAPI application for static phishing-object analysis."""
 from dataclasses import asdict
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 
 from core.config import MAX_UPLOAD_BYTES, API_VERSION
 from core.pipeline import analyze_object
 from core.logger import logger
 from kb.db import init_db
 from storage.database import init_db as init_history_db
-from api.routes.scan import router as scan_router
+from api.routes.scan import router as scan_router, validate_base_url
 from api.routes.health import router as health_router
 from api.routes.history import router as history_router
 from api.routes.qwen import router as qwen_router
@@ -40,7 +40,10 @@ def startup_event():
 
 
 @app.post("/analyze", deprecated=True)
-async def analyze_file(file: UploadFile = File(...)):
+async def analyze_file(
+    file: UploadFile = File(...),
+    base_url: str | None = Query(default=None, description="Абсолютный адрес страницы для HTML-файлов"),
+):
     """Backward-compatible endpoint; use /api/v1/scan/file instead."""
     filename = (file.filename or "uploaded-file")[:255]
     data = await file.read(MAX_UPLOAD_BYTES + 1)
@@ -49,7 +52,7 @@ async def analyze_file(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Файл пуст")
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail=f"Файл превышает лимит {MAX_UPLOAD_BYTES} байт")
-    return asdict(analyze_object(data, filename))
+    return asdict(analyze_object(data, filename, base_url=validate_base_url(base_url)))
 
 
 if __name__ == "__main__":

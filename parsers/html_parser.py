@@ -44,6 +44,11 @@ class HtmlFeatures:
     meta_refresh_delay: int | None = None
     meta_refresh_url: str = ""
 
+    # Origin of the page itself. Used to decide whether a form action leaves
+    # the site even when the API did not receive a base_url.
+    page_origin: str = ""
+    page_origin_source: str = "unknown"
+
     external_hosts: list[str] = field(default_factory=list)
 
     # 2 слой
@@ -74,6 +79,38 @@ def _resolve_url(url: str, base_for_join: str) -> str:
     return urljoin(base_for_join, url)
 
 
+def _host_from_absolute(url: str) -> str:
+    """Host only for explicit http(s) URLs; relative actions return ''."""
+    try:
+        parsed = urlsplit((url or "").strip())
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() not in {"http", "https"}:
+        return ""
+    return (parsed.hostname or "").lower()
+
+
+def _origin_from_url(url: str) -> str:
+    """Normalized scheme://host[:port] without credentials or path."""
+    try:
+        parsed = urlsplit((url or "").strip())
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+        return ""
+    netloc = parsed.netloc.rsplit("@", 1)[-1]
+    return f"{parsed.scheme.lower()}://{netloc}"
+
+
+def _set_page_origin(f: HtmlFeatures, url: str, source: str) -> bool:
+    origin = _origin_from_url(url)
+    if not origin:
+        return False
+    f.page_origin = origin
+    f.page_origin_source = source
+    return True
+
+
 def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
     f = HtmlFeatures(raw=html, base_url=base_url)
     text = html.strip()
@@ -96,6 +133,28 @@ def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
         if base_href_value:
             f.base_href = base_href_value
             base_for_join = urljoin(base_url or "", base_href_value)
+
+    # Явные указания origin страницы. Порядок приоритета зафиксирован:
+    # аргумент API → <base href> → canonical → og:url.
+    canonical_url = ""
+    for link_tag in soup.find_all("link"):
+        rel_values = _tag_attr(link_tag, "rel").lower().split()
+        if "canonical" in rel_values:
+            canonical_url = _tag_attr(link_tag, "href")
+            if canonical_url:
+                break
+
+    og_url = ""
+    for meta in soup.find_all("meta"):
+        if _tag_attr(meta, "property").lower() == "og:url":
+            og_url = _tag_attr(meta, "content")
+            if og_url:
+                break
+
+    if not _set_page_origin(f, base_url, "provided"):
+        if not _set_page_origin(f, base_for_join if f.base_href else "", "base_href"):
+            if not _set_page_origin(f, canonical_url, "canonical"):
+                _set_page_origin(f, og_url, "og_url")
 
     # группа: формы - куда уходят данные, какие поля ввода
     for form in soup.find_all("form"):
@@ -188,23 +247,53 @@ def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
 
     # 2 слой - фишинг-признаки
 
-    # признак: action формы уходит на домен, чужой для страницы
-    if base_url:
-        page_host = urlsplit(base_url).hostname
-        base_href_host = urlsplit(f.base_href).hostname if f.base_href else ""
-        if page_host:
-            for form_features in f.forms:
-                action_host = (
-                    urlsplit(form_features.action_resolved).hostname
-                    if form_features.action_resolved
-                    else ""
-                )
-                if (
-                    action_host
-                    and action_host != page_host
-                    and action_host != base_href_host
-                ):
-                    f.cross_domain_action = True
+    # Если явный origin неизвестен, выводим его только при повторении одного
+    # хоста в нескольких независимых местах: ссылках, action-ах или iframe-ах.
+    if f.page_origin_source == "unknown":
+        observations: list[tuple[str, str, str]] = []
+        for index, form_features in enumerate(f.forms):
+            host = _host_from_absolute(form_features.action)
+            if host:
+                observations.append((f"form:{index}", form_features.action, host))
+        for index, url in enumerate(f.iframes):
+            host = _host_from_absolute(url)
+            if host:
+                observations.append((f"iframe:{index}", url, host))
+        for index, url in enumerate(f.links):
+            host = _host_from_absolute(url)
+            if host:
+                observations.append((f"link:{index}", url, host))
+
+        places_by_host: dict[str, set[str]] = {}
+        first_url_by_host: dict[str, str] = {}
+        first_order_by_host: dict[str, int] = {}
+        for order, (place, url, host) in enumerate(observations):
+            places_by_host.setdefault(host, set()).add(place)
+            first_url_by_host.setdefault(host, url)
+            first_order_by_host.setdefault(host, order)
+
+        candidates = [host for host in places_by_host if len(places_by_host[host]) >= 2]
+        if candidates:
+            inferred_host = max(
+                candidates,
+                key=lambda host: (len(places_by_host[host]), -first_order_by_host[host]),
+            )
+            _set_page_origin(f, first_url_by_host[inferred_host], "inferred")
+
+    # признак: action формы уходит на домен, чужой для страницы.
+    # Origin Unknown → безопасный дефолт False; пустой/относительный action
+    # hostile host не даёт, поэтому _host_from_absolute требует http(s).
+    page_host = _host_from_absolute(f.page_origin)
+    base_href_host = _host_from_absolute(base_for_join) if f.base_href else ""
+    if page_host:
+        for form_features in f.forms:
+            action_host = _host_from_absolute(form_features.action_resolved)
+            if (
+                action_host
+                and action_host != page_host
+                and action_host != base_href_host
+            ):
+                f.cross_domain_action = True
 
     # признак: на странице есть поле ввода пароля
     for form_features in f.forms:
