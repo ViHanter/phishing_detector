@@ -79,7 +79,7 @@ APP_CSS = """
   section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { font-size: 1rem !important; }
 
   .verdict-line strong { font-size: 1.3rem; letter-spacing: -0.01em; }
-  .ml-line, .qwen-line { margin-top: 0.85rem; font-size: 1.0625rem; }
+  .ml-line { margin-top: 0.85rem; font-size: 1.0625rem; }
 
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.55rem; vertical-align: middle; }
   .dot.bad { background: #F87171; }
@@ -114,30 +114,12 @@ try:
 except requests.RequestException:
     st.sidebar.error("API недоступен")
 
-qwen_available = False
 if api_ok:
     if health_data.get("ml_model_loaded"):
         version = health_data.get("ml_model_version") or "без версии"
         st.sidebar.caption(f"URL ML: {version}")
     else:
         st.sidebar.caption("URL ML: модель не загружена")
-    try:
-        qwen_data = get_json(f"{api_base}/api/v1/qwen/status")
-        qwen_available = bool(qwen_data.get("available"))
-    except requests.RequestException:
-        qwen_available = False
-
-# No standalone Qwen caption: the checkbox itself is the only control/label,
-# and an unchecked box means no Qwen output is requested or displayed.
-use_qwen = st.sidebar.checkbox(
-    "Qwen-оценка URL",
-    value=qwen_available,
-    disabled=not qwen_available,
-    help=(
-        "Добавляет отдельный прогноз Qwen. Первый запрос может занять несколько минут."
-        if qwen_available else "Qwen недоступен."
-    ),
-)
 
 tab_url, tab_file, tab_history = st.tabs(["Ссылка", "Файл", "История"])
 
@@ -146,21 +128,26 @@ with tab_url:
     if st.button("Проверить URL", type="primary", disabled=not url.strip()):
         with st.spinner("Проверяю..."):
             try:
-                response = scan_url(api_base, url.strip(), include_qwen=use_qwen)
+                response = scan_url(api_base, url.strip())
             except requests.RequestException as exc:
                 st.error(f"Не удалось обратиться к API: {exc}")
             else:
                 if response.ok:
-                    show_result(response.json(), show_qwen=use_qwen)
+                    show_result(response.json())
                 else:
                     st.error(f"Ошибка API ({response.status_code}): {response.text}")
 
 with tab_file:
     uploaded = st.file_uploader("Выберите файл", type=None)
+    base_url = st.text_input(
+        "Базовый URL страницы (опционально)",
+        placeholder="https://example.com/login",
+        help="Для HTML-файлов: если в файле нет canonical/og:url/base href, укажите адрес страницы, чтобы корректно определить origin и cross-domain формы.",
+    )
     if st.button("Проверить файл", disabled=uploaded is None):
         with st.spinner("Проверяю..."):
             try:
-                response = scan_file(api_base, uploaded)
+                response = scan_file(api_base, uploaded, base_url=base_url)
             except requests.RequestException as exc:
                 st.error(f"Не удалось обратиться к API: {exc}")
             else:

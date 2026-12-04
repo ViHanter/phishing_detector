@@ -41,9 +41,15 @@ codes:
     level: suspicious
   - id: QR_SUSPICIOUS_URL
     meaning: "QR-код ведёт на подозрительный URL (IP, сокращатель, креды, IDN)"
-    level: phishing
+    level: suspicious
   - id: SUSPICIOUS_JS
     meaning: "Подозрительный JS: обфускация, отдача ввода, отложенная логика"
+    level: suspicious
+  - id: BRAND_DOMAIN_MISMATCH
+    meaning: "На странице представлен бренд, но домен не принадлежит этому бренду"
+    level: phishing
+  - id: HTML_LINK_MISMATCH
+    meaning: "Отображаемый текст ссылки не совпадает с фактическим адресом"
     level: suspicious
 
   - id: URL_CREDENTIALS

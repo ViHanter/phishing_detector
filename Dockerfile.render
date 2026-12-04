@@ -1,0 +1,33 @@
+# Isolated render worker: headless Chromium, no external network (see compose).
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/tmp
+
+WORKDIR /app
+
+COPY requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Playwright's bundled node driver requires libatomic1 before --with-deps runs.
+# Store browsers outside /tmp so docker-compose tmpfs on /tmp does not wipe them.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 ca-certificates \
+    && playwright install --with-deps chromium \
+    && chmod -R a+rX /ms-playwright \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd --system --gid 10004 renderuser \
+    && useradd --system --uid 10004 --gid renderuser --home-dir /nonexistent --shell /usr/sbin/nologin renderuser
+
+COPY --chown=10004:10004 . .
+
+USER 10004:10004
+
+EXPOSE 8020
+
+CMD ["uvicorn", "render.service:app", "--host", "0.0.0.0", "--port", "8020"]

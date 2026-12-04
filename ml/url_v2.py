@@ -1,8 +1,7 @@
 """Classical URL-only classifier: structural features, scoring and explanations.
 
-This module is deliberately independent from Qwen. It produces calibrated-enough
-probabilities, reason codes and a short Russian explanation from deterministic
-features and char n-gram coefficients.
+It produces calibrated-enough probabilities, reason codes and a short Russian
+explanation from deterministic features and char n-gram coefficients.
 """
 from __future__ import annotations
 

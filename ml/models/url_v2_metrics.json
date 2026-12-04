@@ -180,10 +180,10 @@
       "sld_len"
     ],
     "training_sources": [
-      "data/processed/qwen_url_mixed/{train,val} pooled for GroupKFold CV",
+      "data/processed/url_v2_mixed/{train,val} pooled for GroupKFold CV",
       "Tranco/Majestic hard negatives: 500 popular domains from rank 101 with apex/www, /login, /verify, /channels/123 and numeric paths",
-      "data/processed/qwen_url_mixed/test.jsonl (report only)",
-      "data/processed/qwen_url_ood/probe.jsonl (report only)"
+      "data/processed/url_v2_mixed/test.jsonl (report only)",
+      "data/processed/url_v2_ood/probe.jsonl (report only)"
     ],
     "split_strategy": "GroupKFold by registrable domain; zero train/validation domain overlap",
     "train_samples": 52000,

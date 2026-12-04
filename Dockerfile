@@ -18,15 +18,16 @@ COPY requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=10001:10001 . .
-# docker-compose mounts a named volume over /app/kb, which would hide the baked
-# top-domain KB. Keep a second copy outside that mount and point the loader at it.
-RUN mkdir -p /app/storage /app/kb \
+# Keep persistent SQLite databases in /app/data/* outside the Python package dirs
+# so named volumes never shadow updated kb/*.py or storage/*.py code.
+RUN mkdir -p /app/storage /app/kb /app/data/kb /app/data/storage \
     && if [ -f /app/kb/top_domains.txt ]; then cp /app/kb/top_domains.txt /app/top_domains.txt; fi \
-    && chown -R 10001:10001 /app/storage /app/kb /app/top_domains.txt 2>/dev/null || chown -R 10001:10001 /app/storage /app/kb
+    && chown -R 10001:10001 /app/storage /app/kb /app/data /app/top_domains.txt 2>/dev/null || chown -R 10001:10001 /app/storage /app/kb /app/data
 
 ENV MAX_UPLOAD_BYTES=10485760 \
     ENABLE_EXPERIMENTAL_ML=1 \
-    SCAN_HISTORY_DB=/app/storage/scans.sqlite3 \
+    KB_DB_PATH=/app/data/kb/phishing.db \
+    SCAN_HISTORY_DB=/app/data/storage/scans.sqlite3 \
     TOP_DOMAINS_FILE=/app/top_domains.txt
 
 USER 10001:10001

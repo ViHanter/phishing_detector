@@ -1,82 +1,58 @@
-"""Модуль визуального определения бренда и проверки соответствия «бренд — домен».
+"""Brand detection and «brand — domain» consistency checking.
 
-Реализует требования ТЗ п. 4.1.3 и 4.1.4:
-- Сопоставление логотипов/значков сайтов с эталонами брендов (на основе перцептивного хеширования pHash/dHash).
-- Проверка соответствия распознанного бренда легитимным доменам.
-- Выявление несоответствия «бренд — домен» (Brand-Domain Mismatch) — ключевого признака фишинга.
-- Учёт связей между брендами для предотвращения ложных срабатываний (FP = 0).
+This module no longer ships synthetic perceptual hashes: placeholder pHash
+strings were not real logos and could only produce meaningless matches.  Real
+logo/favicon templates must be supplied explicitly via ``BRAND_REFERENCE_FILE``
+(JSON: ``{brand: [phash, ...]}``).  Without templates the detector works with
+curated brand names, legitimate domains and textual markers.
+
+It is used for TZ p. 4.1.3/4.1.4.  The Customer's full 175-brand registry and
+logo assets are external data and must be provided separately.
 """
 
+from __future__ import annotations
+
+import json
+import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
-import json
-import re
 
-from .phash import get_phash, hamming_distance, hash_similarity
+from .phash import get_phash, hamming_distance
 
-# Базовая база целевых брендов и их легитимных доменов (включая заказчика Doctor Web и партнеров)
-DEFAULT_BRAND_DOMAINS: dict[str, list[str]] = {
-    "Сбер": [
-        "sber.ru", "sberbank.ru", "online.sberbank.ru", "sberbank.com", "sberdevices.ru"
-    ],
-    "Тинькофф": [
-        "tinkoff.ru", "tbank.ru", "id.tbank.ru", "acq.tinkoff.ru"
-    ],
-    "ВТБ": [
-        "vtb.ru", "online.vtb.ru", "vtb24.ru"
-    ],
-    "Альфа-Банк": [
-        "alfabank.ru", "click.alfabank.ru", "alfa.me"
-    ],
-    "Госуслуги": [
-        "gosuslugi.ru", "esia.gosuslugi.ru", "gu-st.ru"
-    ],
-    "Ozon": [
-        "ozon.ru", "seller.ozon.ru", "finance.ozon.ru"
-    ],
-    "Wildberries": [
-        "wildberries.ru", "seller.wildberries.ru", "wb.ru"
-    ],
-    "Доктор Веб": [
-        "drweb.ru", "drweb.com", "download.drweb.ru", "support.drweb.ru"
-    ],
-    "Яндекс": [
-        "yandex.ru", "ya.ru", "passport.yandex.ru", "dzen.ru"
-    ],
-    "VK": [
-        "vk.com", "vk.ru", "id.vk.com", "mail.ru"
-    ],
-}
+from core.brand_match import (
+    BRAND_DOMAINS as _CORE_BRAND_DOMAINS,
+    BRAND_KEYWORDS as _CORE_BRAND_KEYWORDS,
+)
 
-# Ключевые слова брендов для текстового и контекстного сопоставления
-BRAND_KEYWORDS: dict[str, list[str]] = {
-    "Сбер": ["сбер", "sber", "сбербанк", "sberbank", "сберонлайн"],
-    "Тинькофф": ["тинькофф", "tinkoff", "т-банк", "t-bank", "tbank"],
-    "ВТБ": ["втб", "vtb", "втб24"],
-    "Альфа-Банк": ["альфа-банк", "alfabank", "alfa-bank", "альфа банк"],
-    "Госуслуги": ["госуслуги", "gosuslugi", "есиа", "esia", "портал государственных услуг"],
-    "Ozon": ["ozon", "озон", "ozon marketplace"],
-    "Wildberries": ["wildberries", "вайлдберриз", "вайлдбериз", "wb"],
-    "Доктор Веб": ["доктор веб", "doctor web", "dr.web", "drweb"],
-    "Яндекс": ["яндекс", "yandex", "я.паспорт"],
-    "VK": ["вконтакте", "vkontakte", "vk id", "mail.ru"],
-}
+# Kept for backwards compatibility with older imports.
+DEFAULT_BRAND_DOMAINS: dict[str, list[str]] = dict(_CORE_BRAND_DOMAINS)
+BRAND_KEYWORDS: dict[str, list[str]] = dict(_CORE_BRAND_KEYWORDS)
 
-# Эталонные синтетические перцептивные хеши логотипов (pHash)
-# Позволяют сопоставлять фавиконы и логотипы страниц с эталонами брендов
-BRAND_REFERENCE_PHASH: dict[str, list[str]] = {
-    "Сбер": ["a5c33a25b16c4e33", "a5c33a25b16c4e30", "e7811e7e7811e781"],
-    "Тинькофф": ["ffff0000ffff0000", "ffff0000f0f00f0f", "3c3c3c3c3c3c3c3c"],
-    "ВТБ": ["0000ffff0000ffff", "18181818e7e7e7e7", "8181818181818181"],
-    "Альфа-Банк": ["ff00ff00ff00ff00", "aa55aa55aa55aa55"],
-    "Госуслуги": ["0f0f0f0f0f0f0f0f", "1234567890abcdef", "a1b2c3d4e5f60718"],
-    "Ozon": ["8142241818244281", "3c4281818181423c"],
-    "Wildberries": ["c3c3c3c3c3c3c3c3", "5a5a5a5a5a5a5a5a"],
-    "Доктор Веб": ["00ff00ff00ff00ff", "7e8181818181817e"],
-    "Яндекс": ["ff000000000000ff", "0123456789abcdef"],
-    "VK": ["0011223344556677", "ffff81818181ffff"],
-}
+
+def _load_reference_hashes() -> dict[str, list[str]]:
+    """Load real logo pHash templates from an explicit file, if configured."""
+    path = os.getenv("BRAND_REFERENCE_FILE", "")
+    if not path:
+        return {}
+    candidate = Path(path)
+    if not candidate.exists():
+        return {}
+    try:
+        payload = json.loads(candidate.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    return {
+        str(brand): [str(item) for item in hashes]
+        for brand, hashes in payload.items()
+        if isinstance(hashes, list)
+    }
+
+
+BRAND_REFERENCE_PHASH: dict[str, list[str]] = _load_reference_hashes()
 
 
 @dataclass
@@ -91,13 +67,13 @@ class BrandMatchResult:
 
 
 class VisualBrandDetector:
-    """Детектор брендов на основе визуального сходства (pHash) и текстовых маркеров."""
+    """Детектор брендов по реальным pHash-эталонам (опционально) и тексту."""
 
     def __init__(self, brands_file: Optional[Path] = None, max_hamming_dist: int = 12):
         self.max_hamming_dist = max_hamming_dist
         self.brand_domains = dict(DEFAULT_BRAND_DOMAINS)
         self.brand_keywords = dict(BRAND_KEYWORDS)
-        self.reference_hashes = dict(BRAND_REFERENCE_PHASH)
+        self.reference_hashes = dict(BRAND_REFERENCE_PHASH) or _load_reference_hashes()
 
         if brands_file and Path(brands_file).exists():
             try:
@@ -106,7 +82,9 @@ class VisualBrandDetector:
                     if isinstance(loaded, dict):
                         for b, doms in loaded.items():
                             if b in self.brand_domains:
-                                self.brand_domains[b] = list(set(self.brand_domains[b] + doms))
+                                self.brand_domains[b] = list(
+                                    set(self.brand_domains[b] + doms)
+                                )
                             else:
                                 self.brand_domains[b] = doms
             except Exception:
@@ -128,8 +106,8 @@ class VisualBrandDetector:
         return False
 
     def detect_by_phash(self, image_bytes: bytes) -> tuple[Optional[str], float, int]:
-        """Сопоставляет перцептивный хеш изображения с базой эталонов брендов."""
-        if not image_bytes:
+        """Сопоставляет pHash изображения с *реальными* эталонами (если заданы)."""
+        if not image_bytes or not self.reference_hashes:
             return None, 0.0, 999
 
         sample_hash = get_phash(image_bytes)
@@ -162,8 +140,12 @@ class VisualBrandDetector:
 
         for brand, keywords in self.brand_keywords.items():
             for kw in keywords:
-                # Поиск точных вхождений слова
-                matches = len(re.findall(r"\b" + re.escape(kw) + r"\b", text_lower))
+                matches = len(
+                    re.findall(
+                        r"(?<![0-9a-zа-яё])" + re.escape(kw) + r"(?![0-9a-zа-яё])",
+                        text_lower,
+                    )
+                )
                 if matches > 0:
                     scores[brand] = scores.get(brand, 0) + matches
 
@@ -180,21 +162,21 @@ class VisualBrandDetector:
         image_bytes: Optional[bytes] = None,
         text: str = "",
         domain_or_url: str = "",
-        logo_phash: Optional[str] = None
+        logo_phash: Optional[str] = None,
     ) -> BrandMatchResult:
         """Комплексная оценка: сопоставление логотипа/текста и проверка домена."""
         brand = None
         conf = 0.0
         matched_by = "none"
 
-        # 1. Попытка визуального сопоставления по pHash
-        if image_bytes:
+        # 1. Попытка визуального сопоставления по реальным pHash-эталонам.
+        if image_bytes and self.reference_hashes:
             b, c, _ = self.detect_by_phash(image_bytes)
             if b:
                 brand, conf, matched_by = b, c, "phash"
 
-        # 2. Если передан готовый pHash
-        if not brand and logo_phash:
+        # 2. Если передан готовый pHash — только при наличии эталонов.
+        if not brand and logo_phash and self.reference_hashes:
             min_dist = 999
             best_brand = None
             for b, ref_hashes in self.reference_hashes.items():
@@ -208,7 +190,7 @@ class VisualBrandDetector:
                 conf = round(max(0.0, 1.0 - (min_dist / 64.0)), 3)
                 matched_by = "phash"
 
-        # 3. Текстовое сопоставление как дополнение
+        # 3. Текстовое сопоставление как дополнение.
         if not brand and text:
             b, c = self.detect_by_text(text)
             if b:
@@ -217,7 +199,7 @@ class VisualBrandDetector:
         if not brand:
             return BrandMatchResult()
 
-        # 4. Проверка домена
+        # 4. Проверка домена.
         is_legit = self.check_domain_legitimacy(brand, domain_or_url)
         is_mismatch = (not is_legit) and (conf >= 0.70)
         reason = "BRAND_DOMAIN_MISMATCH" if is_mismatch else None
@@ -228,7 +210,7 @@ class VisualBrandDetector:
             matched_by=matched_by,
             is_legit_domain=is_legit,
             is_mismatch=is_mismatch,
-            reason_code=reason
+            reason_code=reason,
         )
 
     def extract_brand_features(
@@ -236,10 +218,15 @@ class VisualBrandDetector:
         image_bytes: Optional[bytes] = None,
         text: str = "",
         domain_or_url: str = "",
-        logo_phash: Optional[str] = None
+        logo_phash: Optional[str] = None,
     ) -> dict[str, float]:
         """Возвращает числовые признаки для ML-модели."""
-        res = self.evaluate(image_bytes=image_bytes, text=text, domain_or_url=domain_or_url, logo_phash=logo_phash)
+        res = self.evaluate(
+            image_bytes=image_bytes,
+            text=text,
+            domain_or_url=domain_or_url,
+            logo_phash=logo_phash,
+        )
         return {
             "brand_detected": 1.0 if res.detected_brand else 0.0,
             "brand_domain_mismatch": 1.0 if res.is_mismatch else 0.0,
@@ -260,9 +247,16 @@ class VisualBrandDetector:
 # Глобальный синглтон детектора
 _detector_instance: Optional[VisualBrandDetector] = None
 
+
 def get_brand_detector() -> VisualBrandDetector:
     global _detector_instance
     if _detector_instance is None:
-        data_file = Path(__file__).resolve().parent.parent / "data" / "splits" / "brand_domains_ru.json"
-        _detector_instance = VisualBrandDetector(brands_file=data_file if data_file.exists() else None)
+        data_file = (
+            Path(__file__).resolve().parent.parent
+            / "data"
+            / "brand_domains.json"
+        )
+        _detector_instance = VisualBrandDetector(
+            brands_file=data_file if data_file.exists() else None
+        )
     return _detector_instance

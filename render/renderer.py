@@ -37,7 +37,10 @@ class RenderFeatures:
 
 
 def render_html(
-    html: str, defer_ms: int = DEFAULT_DEFER_MS, timeout_ms: int = DEFAULT_TIMEOUT_MS
+    html: str,
+    defer_ms: int = DEFAULT_DEFER_MS,
+    timeout_ms: int = DEFAULT_TIMEOUT_MS,
+    base_url: str = "",
 ) -> RenderFeatures:
     f = RenderFeatures(raw_size=len(html))
 
@@ -90,7 +93,7 @@ def render_html(
 
             f.dom_html = page.content()
             f.dom_length = len(f.dom_html)
-            f.rendered = parse_html(f.dom_html)
+            f.rendered = parse_html(f.dom_html, base_url=base_url)
 
             browser.close()
     except Exception as e:

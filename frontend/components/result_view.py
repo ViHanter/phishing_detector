@@ -10,7 +10,7 @@ VERDICTS = {
 }
 
 
-def show_result(result: dict, show_qwen: bool = True):
+def show_result(result: dict):
     verdict = result.get("verdict", "unknown")
     label, tone = VERDICTS.get(verdict, (verdict.upper(), "mute"))
 
@@ -36,24 +36,6 @@ def show_result(result: dict, show_qwen: bool = True):
             unsafe_allow_html=True,
         )
         st.caption("Сигнал классификатора; финальный вердикт определяется правилами.")
-
-    qwen = result.get("qwen") if show_qwen else None
-    if qwen and qwen.get("available"):
-        qverdict = escape(str(qwen.get("verdict", "?")))
-        p = qwen.get("prob_phishing")
-        note = str(qwen.get("note", ""))
-        qtone = "mute" if note else ("bad" if qverdict == "phishing" else "ok")
-        p_text = f" · p={p:.4f}" if isinstance(p, (int, float)) else ""
-        reason = escape(str(qwen.get("reason", "")))
-        reason_text = f" — {reason}" if reason else ""
-        st.markdown(
-            f'<div class="qwen-line"><span class="dot {qtone}"></span>'
-            f"<strong>Qwen3.5-4B:</strong> {qverdict}{p_text}{reason_text}</div>",
-            unsafe_allow_html=True,
-        )
-        st.caption(escape(note) if note else "Обоснование Qwen информационно; правила — главные.")
-    elif show_qwen and qwen and qwen.get("error"):
-        st.caption(f"Qwen недоступен: {str(qwen['error'])[:120]}")
 
     reasons = result.get("reasons", [])
     if reasons:

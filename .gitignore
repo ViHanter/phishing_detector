@@ -17,24 +17,12 @@ data/external/*
 /storage/*.sqlite3
 data/processed/*.csv
 data/processed/*.metadata.json
-data/processed/qwen_url/*
-!data/processed/qwen_url/stats.json
-data/processed/qwen_url_ood/*
-!data/processed/qwen_url_ood/stats.json
-data/processed/qwen_url_mixed/*
-!data/processed/qwen_url_mixed/stats.json
+data/processed/url_v2_mixed/*
+!data/processed/url_v2_mixed/stats.json
+data/processed/url_v2_ood/*
+!data/processed/url_v2_ood/stats.json
 
-# Qwen URL classifier: keep text metrics/configs, ignore weights, checkpoints and tokenizers
-llm/url_classifier/artifacts/*
-!llm/url_classifier/artifacts/*.json
-!llm/url_classifier/artifacts/qwen35-4b-url-lora/
-llm/url_classifier/artifacts/qwen35-4b-url-lora/*
-!llm/url_classifier/artifacts/qwen35-4b-url-lora/*.json
-!llm/url_classifier/artifacts/qwen35-4b-url-lora/*.md
-llm/url_classifier/artifacts/qwen35-4b-url-lora/tokenizer.json
-llm/url_classifier/artifacts/qwen35-4b-url-lora/checkpoint-*/
-
-# Local Qwen3.5 base weights (~9.3 GB) are downloaded separately, not committed
+# Generic model-weight ignores for locally downloaded models.
 models/
 
 # Large local top-domain KB is generated/downloaded, not committed.

@@ -20,10 +20,8 @@ data/raw/**
 data/external/**
 data/processed/**
 
-# Large local model weights and training artifacts are not baked into images.
-# docker-compose bind-mounts them into the isolated qwen-api service.
+# Large local model weights are not baked into images.
 models/
-llm/url_classifier/artifacts/
 
 # Test artifacts and editor files
 .vscode

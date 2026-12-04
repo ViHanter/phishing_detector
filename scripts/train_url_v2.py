@@ -151,8 +151,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    mixed = args.data_dir / "qwen_url_mixed"
-    probe_path = args.data_dir / "qwen_url_ood" / "probe.jsonl"
+    mixed = args.data_dir / "url_v2_mixed"
+    probe_path = args.data_dir / "url_v2_ood" / "probe.jsonl"
     splits = {name: read_jsonl(mixed / f"{name}.jsonl") for name in ("train", "val", "test")}
     probe = read_jsonl(probe_path)
 
@@ -248,12 +248,12 @@ def main() -> None:
         "feature_schema": "url_v2",
         "feature_names": URL_V2_FEATURE_NAMES,
         "training_sources": [
-            "data/processed/qwen_url_mixed/{train,val} pooled for GroupKFold CV",
+            "data/processed/url_v2_mixed/{train,val} pooled for GroupKFold CV",
             f"Tranco/Majestic hard negatives: {args.hard_negative_domains} popular domains "
             f"from rank {args.hard_negative_start_rank} with apex/www, /login, /verify, "
             "/channels/123 and numeric paths",
-            "data/processed/qwen_url_mixed/test.jsonl (report only)",
-            "data/processed/qwen_url_ood/probe.jsonl (report only)",
+            "data/processed/url_v2_mixed/test.jsonl (report only)",
+            "data/processed/url_v2_ood/probe.jsonl (report only)",
         ],
         "split_strategy": "GroupKFold by registrable domain; zero train/validation domain overlap",
         "train_samples": len(splits["train"]),

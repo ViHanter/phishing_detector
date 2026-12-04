@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT_DIR))
 import json
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
 
+from core.logger import StageTimer, log_event
 from ml.features import FEATURE_NAMES, to_vector
 from ml.baseline import train_baseline, train_tree, calibrate_threshold
 from ml.rule_extractor import extract_rules_from_tree, filter_rules_against_legit, export_compact_rules_json
@@ -103,13 +104,22 @@ def build_dataset():
 
 def train_and_save():
     """Основной конвейер обучения ML-подсистемы."""
-    print("=" * 65)
-    print("      ОБУЧЕНИЕ И КАЛИБРОВКА ML-ПОДСИСТЕМЫ (MVP)")
-    print("=" * 65)
+    with StageTimer() as train_timer:
+        print("=" * 65)
+        print("      ОБУЧЕНИЕ И КАЛИБРОВКА ML-ПОДСИСТЕМЫ (MVP)")
+        print("=" * 65)
 
-    (X_train, y_train), (X_val, y_val), (X_test, y_test) = build_dataset()
-    print(f"Размер выборок: Train={len(X_train)}, Val={len(X_val)}, Test={len(X_test)}")
-    print(f"Количество признаков в векторе: {len(FEATURE_NAMES)}")
+        (X_train, y_train), (X_val, y_val), (X_test, y_test) = build_dataset()
+        log_event(
+            "ml_training_start",
+            model_version="v1.0-mvp",
+            train=len(X_train),
+            val=len(X_val),
+            test=len(X_test),
+            features=len(FEATURE_NAMES),
+        )
+        print(f"Размер выборок: Train={len(X_train)}, Val={len(X_val)}, Test={len(X_test)}")
+        print(f"Количество признаков в векторе: {len(FEATURE_NAMES)}")
 
     # 1. Обучение baseline-модели (Logistic Regression)
     print("\n[1/5] Обучение интерпретируемой baseline-модели (Logistic Regression)...")
@@ -194,6 +204,16 @@ def train_and_save():
         "extracted_rules_count": len(approved_rules)
     }
     save_json_artifact(metadata, "training_metadata.json")
+    log_event(
+        "ml_training_complete",
+        model_version=metadata["model_version"],
+        algorithm=metadata["algorithm"],
+        threshold_phishing=th_phish,
+        threshold_suspicious=th_susp,
+        recall_threats=metadata["test_metrics"]["recall_threats"],
+        fp_phishing_on_clean=fp_phish_count,
+        duration_ms=train_timer.elapsed_ms,
+    )
 
     print("\n" + "=" * 65)
     print("Топ-5 наиболее значимых признаков модели (Log-Odds):")

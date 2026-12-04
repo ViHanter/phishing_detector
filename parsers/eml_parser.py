@@ -9,12 +9,20 @@ from .html_parser import HtmlFeatures, parse_html
 
 URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
 
+MAX_EML_DEPTH = 3
+MAX_NESTED_BYTES = 20_000_000
+
 
 @dataclass
 class AttachmentFeatures:
     name: str = ""
     content_type: str = ""
     size: int = 0
+    sha256: str = ""
+    # Result of a recursive, depth-limited analysis of the attachment.
+    nested_type: str = ""
+    nested_flags: list[str] = field(default_factory=list)
+    depth: int = 0
 
 
 @dataclass
@@ -45,7 +53,99 @@ class EmlFeatures:
     errors: list[str] = field(default_factory=list)
 
 
-def parse_eml(raw: bytes) -> EmlFeatures:
+def _analyze_attachment(
+    payload: bytes, name: str, content_type: str, depth: int
+) -> AttachmentFeatures:
+    """Depth-limited recursive analysis of a single MIME attachment.
+
+    Nested emails (``message/rfc822``), PDF, Office and archive attachments are
+    inspected with the same static parsers used by the top-level dispatcher.
+    Only compact flags are stored, so the feature object stays JSON-serialisable
+    and bounded in size.
+    """
+    attachment = AttachmentFeatures(
+        name=name,
+        content_type=content_type,
+        size=len(payload) if payload else 0,
+        depth=depth,
+    )
+    if not payload:
+        return attachment
+
+    attachment.sha256 = hashlib.sha256(payload).hexdigest()
+    if depth >= MAX_EML_DEPTH or len(payload) > MAX_NESTED_BYTES:
+        attachment.nested_flags.append("depth_limit")
+        return attachment
+
+    is_eml = content_type == "message/rfc822" or name.lower().endswith(".eml")
+
+    try:
+        if is_eml:
+            nested = parse_eml(payload, _depth=depth + 1)
+            attachment.nested_type = "eml"
+            if nested.reply_to_domain_mismatch:
+                attachment.nested_flags.append("EML_REPLY_TO_MISMATCH")
+            if "fail" in nested.auth_results.lower():
+                attachment.nested_flags.append("EML_AUTH_FAIL")
+            for child in nested.attachments:
+                attachment.nested_flags.extend(child.nested_flags)
+            if nested.body_html.cross_domain_action:
+                attachment.nested_flags.append("HTML_CROSS_DOMAIN_ACTION")
+            return attachment
+
+        if payload.startswith(b"%PDF-"):
+            from .pdf_parser import parse_pdf
+
+            nested = parse_pdf(payload)
+            attachment.nested_type = "pdf"
+            if nested.has_javascript:
+                attachment.nested_flags.append("PDF_JS")
+            return attachment
+
+        if payload.startswith(b"PK\x03\x04"):
+            import zipfile
+            from io import BytesIO
+
+            names: list[str] = []
+            try:
+                names = zipfile.ZipFile(BytesIO(payload)).namelist()
+            except Exception:
+                names = []
+
+            if "[Content_Types].xml" in names:
+                from .office_parser import parse_office
+
+                nested = parse_office(payload)
+                attachment.nested_type = "office"
+                if nested.has_macros:
+                    attachment.nested_flags.append("OFFICE_MACROS")
+            else:
+                from .archive_parser import parse_archive
+
+                nested = parse_archive(payload)
+                attachment.nested_type = "archive"
+                if nested.has_path_traversal:
+                    attachment.nested_flags.append("ARCHIVE_PATH_TRAVERSAL")
+                if nested.qr_codes:
+                    attachment.nested_flags.append("QR_EMBEDDED_URL")
+            return attachment
+
+        if payload.startswith((b"Rar!", b"7z\xbc\xaf\x27\x1c")):
+            from .archive_parser import parse_archive
+
+            nested = parse_archive(payload)
+            attachment.nested_type = "archive"
+            if nested.has_path_traversal:
+                attachment.nested_flags.append("ARCHIVE_PATH_TRAVERSAL")
+            if nested.qr_codes:
+                attachment.nested_flags.append("QR_EMBEDDED_URL")
+    except Exception as exc:
+        attachment.nested_flags.append(f"analysis_error:{type(exc).__name__}")
+
+    return attachment
+
+
+def parse_eml(raw: bytes, _depth: int = 0) -> EmlFeatures:
 
     # 1 слой - базовые характеристики
     f = EmlFeatures(
@@ -77,25 +177,31 @@ def parse_eml(raw: bytes) -> EmlFeatures:
         if part.get_content_maintype() == "multipart":
             continue
 
-        # группа: вложения - файлы приписанные к письму
-        if part.get_content_disposition() == "attachment":
+        content_type = part.get_content_type()
+        disposition = part.get_content_disposition()
+        filename = part.get_filename() or ""
+
+        # группа: вложения - файлы приписанные к письму; разбираются рекурсивно
+        if disposition == "attachment" or content_type == "message/rfc822" or filename.lower().endswith(".eml"):
             payload = part.get_payload(decode=True)
+            if payload is None and content_type == "message/rfc822":
+                nested_msg = part.get_payload()
+                if nested_msg is not None:
+                    payload = nested_msg.as_bytes()
             f.attachments.append(
-                AttachmentFeatures(
-                    name=part.get_filename() or "",
-                    content_type=part.get_content_type(),
-                    size=len(payload) if payload else 0,
+                _analyze_attachment(
+                    payload or b"", filename, content_type, _depth
                 )
             )
             continue
 
-        if part.get_content_type() == "text/plain":
+        if content_type == "text/plain":
             try:
                 f.text_plain += part.get_content()
             except Exception as e:
                 f.errors.append(f"text decode error {e}")
 
-        elif part.get_content_type() == "text/html":
+        elif content_type == "text/html":
             # признак: html-часть письма разбирается реюзом html_parser
             try:
                 f.body_html = parse_html(part.get_content())

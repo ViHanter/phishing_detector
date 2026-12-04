@@ -1,6 +1,16 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "generated_by": "Phishing Intelligence Pipeline",
+  "generated_at": "2026-12-02T12:36:25.260910+00:00",
+  "source": "rules/export.py",
+  "provenance": {
+    "generator_version": "1.1",
+    "reason_codes": "docs/reason-codes.yaml",
+    "knowledge_base": null,
+    "from_kb": false,
+    "legit_checked_count": 0,
+    "filtered_rules": []
+  },
   "rules": [
     {
       "id": "rule_url_ip_host",
@@ -8,7 +18,11 @@
       "condition": "URL_IP_HOST == true",
       "verdict": "suspicious",
       "reason": "ip_instead_of_domain",
-      "weight": 0.8
+      "weight": 0.8,
+      "provenance": {
+        "reason_code": "URL_IP_HOST",
+        "source": "docs/reason-codes.yaml"
+      }
     },
     {
       "id": "rule_url_shortener",
@@ -16,7 +30,11 @@
       "condition": "URL_SHORTENER == true",
       "verdict": "suspicious",
       "reason": "url_shortener",
-      "weight": 0.8
+      "weight": 0.8,
+      "provenance": {
+        "reason_code": "URL_SHORTENER",
+        "source": "docs/reason-codes.yaml"
+      }
     },
     {
       "id": "rule_url_credentials",
@@ -24,7 +42,11 @@
       "condition": "URL_CREDENTIALS == true",
       "verdict": "suspicious",
       "reason": "credentials_in_url",
-      "weight": 0.8
+      "weight": 0.8,
+      "provenance": {
+        "reason_code": "URL_CREDENTIALS",
+        "source": "docs/reason-codes.yaml"
+      }
     },
     {
       "id": "rule_url_idn",
@@ -32,7 +54,11 @@
       "condition": "URL_IDN == true",
       "verdict": "suspicious",
       "reason": "idn_characters",
-      "weight": 0.8
+      "weight": 0.8,
+      "provenance": {
+        "reason_code": "URL_IDN",
+        "source": "docs/reason-codes.yaml"
+      }
     },
     {
       "id": "rule_url_port",
@@ -40,35 +66,119 @@
       "condition": "URL_PORT == true",
       "verdict": "suspicious",
       "reason": "non_standard_port",
-      "weight": 0.6
+      "weight": 0.6,
+      "provenance": {
+        "reason_code": "URL_PORT",
+        "source": "docs/reason-codes.yaml"
+      }
     },
     {
       "id": "rule_html_steal",
       "description": "Форма отправляет данные на чужой домен",
       "condition": "HTML_CROSS_DOMAIN_ACTION == true",
       "verdict": "phishing",
-      "weight": 1.0
+      "reason": "cross_domain_form_action",
+      "weight": 1.0,
+      "provenance": {
+        "reason_code": "HTML_CROSS_DOMAIN_ACTION",
+        "source": "docs/reason-codes.yaml"
+      }
     },
     {
-      "id": "rule_macro_attachment",
+      "id": "rule_html_password_capture",
+      "description": "Страница содержит поле пароля",
+      "condition": "HTML_PASSWORD_CAPTURE == true",
+      "verdict": "suspicious",
+      "reason": "password_capture",
+      "weight": 0.6,
+      "provenance": {
+        "reason_code": "HTML_PASSWORD_CAPTURE",
+        "source": "docs/reason-codes.yaml"
+      }
+    },
+    {
+      "id": "rule_html_link_text_mismatch",
+      "description": "Отображаемый текст ссылки не совпадает с фактическим адресом",
+      "condition": "HTML_LINK_MISMATCH == true",
+      "verdict": "suspicious",
+      "reason": "displayed_link_mismatch",
+      "weight": 0.6,
+      "provenance": {
+        "reason_code": "HTML_LINK_MISMATCH",
+        "source": "docs/reason-codes.yaml"
+      }
+    },
+    {
+      "id": "rule_brand_domain_mismatch",
+      "description": "Бренд на странице не соответствует домену",
+      "condition": "BRAND_DOMAIN_MISMATCH == true",
+      "verdict": "suspicious",
+      "reason": "brand_domain_mismatch",
+      "weight": 0.9,
+      "provenance": {
+        "reason_code": "BRAND_DOMAIN_MISMATCH",
+        "source": "docs/reason-codes.yaml"
+      }
+    },
+    {
+      "id": "rule_office_macros",
       "description": "В Office-документе есть макросы",
       "condition": "OFFICE_MACROS == true",
       "verdict": "phishing",
-      "weight": 0.9
+      "reason": "office_macros",
+      "weight": 0.9,
+      "provenance": {
+        "reason_code": "OFFICE_MACROS",
+        "source": "docs/reason-codes.yaml"
+      }
     },
     {
       "id": "rule_path_traversal",
       "description": "Архив содержит path traversal",
       "condition": "ARCHIVE_PATH_TRAVERSAL == true",
       "verdict": "phishing",
-      "weight": 1.0
+      "reason": "archive_path_traversal",
+      "weight": 1.0,
+      "provenance": {
+        "reason_code": "ARCHIVE_PATH_TRAVERSAL",
+        "source": "docs/reason-codes.yaml"
+      }
+    },
+    {
+      "id": "rule_pdf_javascript",
+      "description": "PDF содержит JavaScript",
+      "condition": "PDF_JS == true",
+      "verdict": "phishing",
+      "reason": "pdf_javascript",
+      "weight": 1.0,
+      "provenance": {
+        "reason_code": "PDF_JS",
+        "source": "docs/reason-codes.yaml"
+      }
+    },
+    {
+      "id": "rule_eml_reply_to_mismatch",
+      "description": "Reply-To не совпадает с доменом From",
+      "condition": "EML_REPLY_TO_MISMATCH == true",
+      "verdict": "suspicious",
+      "reason": "reply_to_mismatch",
+      "weight": 0.6,
+      "provenance": {
+        "reason_code": "EML_REPLY_TO_MISMATCH",
+        "source": "docs/reason-codes.yaml"
+      }
     },
     {
       "id": "rule_suspicious_js",
       "description": "Подозрительный JS (eval, редирект)",
       "condition": "SUSPICIOUS_JS == true",
       "verdict": "suspicious",
-      "weight": 0.5
+      "reason": "suspicious_js",
+      "weight": 0.5,
+      "provenance": {
+        "reason_code": "SUSPICIOUS_JS",
+        "source": "docs/reason-codes.yaml"
+      }
     }
   ]
 }

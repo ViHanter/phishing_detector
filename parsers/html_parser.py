@@ -51,6 +51,13 @@ class HtmlFeatures:
 
     external_hosts: list[str] = field(default_factory=list)
 
+    # Текст страницы (усечённый) для текстового сопоставления бренда, favicon
+    # и сравнения отображаемой ссылки с фактическим href.
+    visible_text: str = ""
+    favicon_url: str = ""
+    displayed_link_mismatch: bool = False
+    displayed_link_mismatch_examples: list[str] = field(default_factory=list)
+
     # 2 слой
     cross_domain_action: bool = False
     password_capture: bool = False
@@ -100,6 +107,14 @@ def _origin_from_url(url: str) -> str:
         return ""
     netloc = parsed.netloc.rsplit("@", 1)[-1]
     return f"{parsed.scheme.lower()}://{netloc}"
+
+
+def _site_from_url(url: str) -> str:
+    """Registrable domain (eTLD+1), falling back to the exact host for IPs."""
+    features = parse_url(url or "")
+    if features.domain and features.suffix:
+        return f"{features.domain}.{features.suffix}".lower()
+    return _host_from_absolute(url)
 
 
 def _set_page_origin(f: HtmlFeatures, url: str, source: str) -> bool:
@@ -204,6 +219,36 @@ def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
         if link:
             f.links.append(link)
 
+    # Отображаемый текст ссылки против фактического href. Ссылка, где написано
+    # «bank.ru», а ведёт на чужой хост, — классическая уловка фишинга.
+    try:
+        from core.brand_match import is_link_text_mismatch
+
+        for a in soup.find_all("a", href=True):
+            resolved = _resolve_url(_tag_attr(a, "href"), base_for_join)
+            if not resolved:
+                continue
+            label = a.get_text(" ", strip=True)
+            if label and is_link_text_mismatch(label, resolved):
+                f.displayed_link_mismatch = True
+                if len(f.displayed_link_mismatch_examples) < 5:
+                    f.displayed_link_mismatch_examples.append(f"{label} -> {resolved}")
+    except Exception:
+        # Сравнение ссылок не должно ронять разбор страницы.
+        pass
+
+    # favicon / иконка сайта: используется для визуального сопоставления бренда.
+    for link_tag in soup.find_all("link"):
+        rel_values = _tag_attr(link_tag, "rel").lower().split()
+        if any(value in {"icon", "shortcut", "apple-touch-icon"} for value in rel_values):
+            favicon = _resolve_url(_tag_attr(link_tag, "href"), base_for_join)
+            if favicon:
+                f.favicon_url = favicon
+                break
+
+    # Текст без разметки (усечён): нужен для текстового сопоставления бренда.
+    f.visible_text = soup.get_text(" ", strip=True)[:4000]
+
     # группа: meta refresh - редирект средствами HTML
     for meta in soup.find_all("meta"):
         if _tag_attr(meta, "http-equiv").lower() != "refresh":
@@ -284,14 +329,16 @@ def parse_html(html: str, base_url: str = "") -> HtmlFeatures:
     # Origin Unknown → безопасный дефолт False; пустой/относительный action
     # hostile host не даёт, поэтому _host_from_absolute требует http(s).
     page_host = _host_from_absolute(f.page_origin)
-    base_href_host = _host_from_absolute(base_for_join) if f.base_href else ""
+    page_site = _site_from_url(f.page_origin)
+    base_href_site = _site_from_url(base_for_join) if f.base_href else ""
     if page_host:
         for form_features in f.forms:
             action_host = _host_from_absolute(form_features.action_resolved)
+            action_site = _site_from_url(form_features.action_resolved)
             if (
                 action_host
-                and action_host != page_host
-                and action_host != base_href_host
+                and action_site != page_site
+                and action_site != base_href_site
             ):
                 f.cross_domain_action = True
 

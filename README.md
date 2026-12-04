@@ -12,13 +12,11 @@ docker compose logs -f
 
 Остановка без удаления данных: `docker compose down`. SQLite-базы хранятся в именованных volumes `kb_data` и `scan_data`; `docker compose down -v` удалит их вместе с историей.
 
-Основные контейнеры запускаются не от root, с read-only файловой системой, ограничениями ресурсов и без Linux capabilities. Отдельный `qwen-api` использует GPU и монтирует локальные веса только для чтения. Порты публикуются только на `127.0.0.1`. Docker-сеть не является internal: если нужен запрет исходящего трафика, задайте его фаерволом хоста.
+Основные контейнеры запускаются не от root, с read-only файловой системой, ограничениями ресурсов и без Linux capabilities. Порты публикуются только на `127.0.0.1`. Docker-сеть не является internal: если нужен запрет исходящего трафика, задайте его фаерволом хоста.
 
 - Веб-интерфейс: http://localhost:8501
 - API Swagger: http://localhost:8000/docs
 - Проверка состояния: http://localhost:8000/health
-
-Qwen3.5-4B подключён как отдельный сервис `qwen-api` (внутренний порт `8001`, наружу не публикуется). По умолчанию веса лежат в `models/Qwen3.5-4B`, адаптер — в `llm/url_classifier/artifacts/qwen35-4b-url-lora`; в образ они не копируются. Пути переопределяются через `QWEN_MODEL_PATH`, `URL_CLASSIFIER_ARTIFACTS_DIR` и `QWEN_ADAPTER_PATH` (старые `QWEN_MODEL` / `QWEN_ADAPTER` продолжают работать). Промежуточные `checkpoint-*` вынесены во внешнюю папку `C:\Users\Victo\ml-weights\qwen-checkpoints`; финальные `adapter_model.safetensors` остаются в проекте. В интерфейсе достаточно включить «Qwen-оценка URL» — прогноз появится под вердиктом. Первый запрос загружает модель и может занять несколько минут. Для CPU-only хоста уберите `gpus: all` и задайте `QWEN_4BIT=0` в `docker-compose.yml`. Подробности: [docs/dev-setup.md](docs/dev-setup.md).
 
 ### Вариант 2. Локально (Windows PowerShell)
 
@@ -37,25 +35,15 @@ $env:API_BASE_URL = "http://localhost:8000"
 streamlit run frontend/app.py
 ```
 
-Qwen-сервис локально (в третьем терминале, в venv с PyTorch из `requirements-training.txt`):
-
-```powershell
-python -m pip install -r requirements-qwen-service.txt
-$env:QWEN_SERVICE_URL = "http://localhost:8001"
-uvicorn llm.url_classifier.service:app --port 8001
-```
-
 ### API
 
 - `POST /api/v1/scan/url` — JSON `{"url":"https://example.com"}`; URL не открывается и не загружается по сети.
 - `POST /api/v1/scan/file` — multipart upload.
 - `GET /api/v1/history` — последние результаты.
-- `GET /api/v1/qwen/status` — доступность Qwen-сервиса.
-- `POST /api/v1/qwen/classify` — отдельная Qwen-оценка URL.
 - `GET /health` — состояние API.
 - `POST /analyze` — прежний endpoint для файлов, оставлен для совместимости.
 
-`POST /api/v1/scan/url` принимает также `{"url":"https://...","include_qwen":true}` — тогда в ответе появится информационное поле `qwen`. Qwen не влияет на вердикт и не добавляет reason codes. Основной ML-сигнал — классическая модель `url-v2-classical-1.0` (поле `ml`, код `ML_URL_V2_SIGNAL`); правила остаются главными и ML не объявляет `phishing` самостоятельно.
+Основной ML-сигнал — классическая модель `url-v2-classical-1.0` (поле `ml`, код `ML_URL_V2_SIGNAL`); правила остаются главными и ML не объявляет `phishing` самостоятельно.
 
 Максимальный размер файла по умолчанию — 10 MiB (`MAX_UPLOAD_BYTES`). История хранится отдельно в `storage/scans.sqlite3`; база знаний проекта остается в `kb/`.
 
@@ -81,7 +69,7 @@ python -m scripts.train_real_model data/processed/phiusiil_url_features.csv --ma
 
 После обучения API автоматически подхватит `ml/models/url_v2_model.pkl`; при отсутствии v2 используется `url_model_real.pkl`. ML включён по умолчанию, но если артефактов нет, приложение продолжает работать на детерминированных правилах без ошибки. ML может повысить чистый URL до «подозрительного», но не может самостоятельно объявить объект фишингом или снять срабатывание правила. Статус модели виден в боковой панели интерфейса и `/health`.
 
-Подробности, происхождение данных и ограничения: [docs/dataset-and-model.md](docs/dataset-and-model.md). Архитектура: [docs/architecture.md](docs/architecture.md). Меры безопасности Docker: [docs/security.md](docs/security.md). Локальные веса и env-переменные: [docs/dev-setup.md](docs/dev-setup.md). Статус тестирования: [docs/test-report.md](docs/test-report.md).
+Подробности, происхождение данных и ограничения: [docs/dataset-and-model.md](docs/dataset-and-model.md). Архитектура: [docs/architecture.md](docs/architecture.md). Меры безопасности Docker: [docs/security.md](docs/security.md). Локальные артефакты и env-переменные: [docs/dev-setup.md](docs/dev-setup.md). Статус тестирования: [docs/test-report.md](docs/test-report.md).
 
 ---
 
@@ -347,14 +335,16 @@ pytest -v
    verdict phishing / suspicious / clean / unknown
         ├──────────► kb db (SQLite, кампании по DOM-skeleton-хэшу)
         │
-   rules.export → rules/rules.json (9 правил: url + html + office + archive)
+   rules.export → rules/rules.json + rules/rules.yar (14 правил)
         │
    backend.url_rules → POST /check (сначала статические, потом Redis compiled_rules)
         └──────────► backend POST /scan (Postgres, DDL schema.sql)
 ```
-Единый CLI Маши: python3 cli.py {analyze --save, render, process-dir,
-js, phash, export-rules, train-ml, gen-docs}. Метрики на фикстурах:
-python3 scripts/metrics.py — confusion-матрица accuracy/recall/FP.
+Единый CLI: python3 cli.py {analyze [--deep], render, process-dir [--deep],
+import-corpus, cluster, metrics [--manifest], kb-stats, js, phash,
+export-rules [--from-kb], export-artifacts, train-ml, gen-docs}.
+Метрики на фикстурах: python3 scripts/metrics.py; на корпусе Заказчика:
+python3 cli.py metrics --manifest corpus.jsonl.
 
 ## Дубли-компоненты после слияния (осознанно оставлены)
 - core/dispatcher.py — тонкий роутер над parsers.*; parsers/dispatcher.py —
@@ -397,3 +387,33 @@ http://localhost:11434/v1 — какой угодно OpenAI-совместим�
 обязательна при использовании). Библиотеки: pytest, tldextract, beautifulsoup4,
 pypdf (BSD), zxing-cpp (Apache-2.0), Pillow (MIT-CMU), py7zr (LGPL-2.1),
 rarfile (ISC).
+
+## Обновления MVP (соответствие ТЗ)
+
+- **Комбинированный вердикт.** Один признак больше не даёт `phishing`:
+  одиночные сигналы → `suspicious`, `phishing` требует нескольких независимых
+  категорий или связки «бренд–домен + отправка данных». См. `core/verdict.py`.
+- **Бренд–домен.** Текстовое сопоставление бренда с доменом для HTML при
+  наличии формы пароля (`core/brand_match.py`). Синтетические pHash-эталоны
+  удалены; реальные шаблоны логотипов задаются через `BRAND_REFERENCE_FILE`.
+- **Глубокий разбор HTML.** `POST /api/v1/scan/file?...&deep=true` и
+  `cli.py analyze --deep` выполняют JS в изолированном Chromium и используют
+  DOM после JS. В Docker рендер вынесен в отдельный контейнер `render-worker`
+  на внутренней сети `render_net` (без доступа в интернет).
+- **API-ключ.** Если задан `API_KEY`, защищённые эндпоинты требуют заголовок
+  `X-API-Key`; `RATE_LIMIT_PER_MINUTE` включает ограничение частоты. Пустой
+  `API_KEY` — локальный режим без аутентификации.
+- **Артефакты и YARA.** `cli.py export-rules` пишет `rules/rules.json` и
+  `rules/rules.yar` с версией и провенансом; `--from-kb` добавляет правила
+  кампаний из базы знаний.
+- **API базы знаний.** `GET /api/v1/scans/{id}`, `GET /api/v1/kb/stats`,
+  `GET /api/v1/kb/campaigns`, `GET /api/v1/export/rules`,
+  `GET /api/v1/export/yara`.
+- **Рекурсивные вложения EML.** PDF/Office/архивы и вложенные письма
+  разбираются с ограничением глубины (`MAX_EML_DEPTH = 3`).
+- **Корпус и метрики.** `cli.py import-corpus <root> --split-out data/splits`
+  импортирует корпус Заказчика и строит сплиты без утечек по DOM-хэшу;
+  `cli.py metrics --manifest corpus.jsonl` считает accuracy/recall/FP.
+
+Полное сопоставление с пунктами ТЗ и перечень внешних данных, которые должен
+предоставить Заказчик: [docs/tz-compliance.md](docs/tz-compliance.md).

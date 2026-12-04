@@ -1,4 +1,4 @@
-# Training-only dependencies for the Qwen3.5-4B URL classifier.
+# Training-only dependencies for optional model fine-tuning.
 # Kept out of requirements.txt so the API image stays small.
 #
 # Install CUDA PyTorch first (the tag must match the driver; cu130 works with

@@ -15,8 +15,25 @@
 | `PDF_EMBEDDED_LINKS` | Ссылки внутри PDF | suspicious |
 | `PDF_EMBEDDED_FILES` | Вложения внутри PDF | suspicious |
 | `QR_EMBEDDED_URL` | QR-код содержит URL | suspicious |
-| `QR_SUSPICIOUS_URL` | QR-код ведёт на подозрительный URL (IP, сокращатель, креды, IDN) | phishing |
+| `QR_SUSPICIOUS_URL` | QR-код ведёт на подозрительный URL (IP, сокращатель, креды, IDN) | suspicious |
 | `SUSPICIOUS_JS` | Подозрительный JS: обфускация, отдача ввода, отложенная логика | suspicious |
+| `BRAND_DOMAIN_MISMATCH` | На странице представлен бренд, но домен не принадлежит этому бренду | phishing |
+| `HTML_LINK_MISMATCH` | Отображаемый текст ссылки не совпадает с фактическим адресом | suspicious |
+
+## Подавление на официальных доменах брендов
+
+Чтобы не давать ложных срабатываний на легитимных страницах входа
+(ТЗ 4.2.1/4.2.2, FP на легитимных), два признака не добавляются:
+
+- `HTML_PASSWORD_CAPTURE` — если страница размещена на официальном домене
+  известного бренда (`is_legit_domain` / `official_brand_for_domain`);
+- `HTML_CROSS_DOMAIN_ACTION` — если все внешние действия форм ведут на
+  официальные домены того же бренда (например, `online.sberbank.ru` →
+  `sberbank.ru`). Сравнение идёт по registrable domain (eTLD+1), поэтому
+  поддомены одного бренда не считаются чужими.
+
+Для страниц без известного бренда оба признака сохраняются: generic-логин
+остаётся `suspicious`, а форма на сторонний домен — сигналом exfiltration.
 
 ## Дополнительные коды URL и ML
 

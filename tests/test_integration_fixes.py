@@ -14,7 +14,8 @@ def test_qr_embedded_url_in_pdf_is_flagged() -> None:
 
     result = analyze_object(data, "qr_doc.pdf")
 
-    assert result.verdict == "phishing"
+    # Один QR-URL — подозрение, но не подтверждённый фишинг.
+    assert result.verdict == "suspicious"
     assert "QR_EMBEDDED_URL" in [r.code for r in result.reasons]
 
 
