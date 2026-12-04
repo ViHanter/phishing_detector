@@ -25,14 +25,17 @@ data/processed/url_v2_ood/*
 # Generic model-weight ignores for locally downloaded models.
 models/
 
-# Large local top-domain KB is generated/downloaded, not committed.
-kb/top_domains.txt
+# Top-domain KB (Tranco/Majestic) — tracked so `git pull` is enough to run.
+!kb/top_domains.txt
 
-# Trained binary artifacts are local; keep code and JSON metrics in git
+# Trained binary artifacts: keep code and JSON metrics in git.
+# URL v2 model pkl is tracked for reproducible run-after-clone.
 !ml/models/
 ml/models/*.pkl
 !ml/models/*.json
+!ml/models/url_v2_model.pkl
 
-# Binary model weights are local-only everywhere.
+# Binary model weights are local-only everywhere else.
 *.pkl
 *.safetensors
+!ml/models/url_v2_model.pkl
