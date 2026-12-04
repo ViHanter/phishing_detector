@@ -1,27 +1,32 @@
 # Phishing Intelligence Pipeline — MVP
 
-## Быстрый запуск (API + веб-интерфейс)
+## Как запустить
 
-### Вариант 1. Docker Compose
+Нужен установленный [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
-В репозитории уже лежат обученная URL-модель `ml/models/url_v2_model.pkl` и база популярных доменов `kb/top_domains.txt`. После `git pull` дополнительно скачивать датасет или переобучать модель не нужно — сразу запускайте контейнеры.
+1. Скачайте проект:
+   ```powershell
+   git clone https://github.com/ViHanter/phishing_detector.git
+   cd phishing-detector-mvp
+   ```
+   Если проект уже скачан — обновите его: `git pull`.
 
-```powershell
-# git pull   (или git clone <репозиторий> на новом устройстве)
-docker compose up --build -d
-docker compose ps
-docker compose logs -f
-```
+2. Запустите:
+   ```powershell
+   docker compose up --build -d
+   ```
 
-Остановка без удаления данных: `docker compose down`. SQLite-базы хранятся в именованных volumes `kb_data` и `scan_data`; `docker compose down -v` удалит их вместе с историей.
+3. Откройте в браузере:
+   - **Веб-интерфейс:** http://localhost:8501
+   - **Проверка работы API:** http://localhost:8000/health
 
-Основные контейнеры запускаются не от root, с read-only файловой системой, ограничениями ресурсов и без Linux capabilities. Порты публикуются только на `127.0.0.1`. Docker-сеть не является internal: если нужен запрет исходящего трафика, задайте его фаерволом хоста.
+Чтобы остановить: `docker compose down`.  
+Чтобы остановить и удалить историю проверок: `docker compose down -v`.
 
-- Веб-интерфейс: http://localhost:8501
-- API Swagger: http://localhost:8000/docs
-- Проверка состояния: http://localhost:8000/health
+<details>
+<summary>Запуск без Docker (для разработки)</summary>
 
-### Вариант 2. Локально (Windows PowerShell)
+Терминал 1 — API:
 
 ```powershell
 py -3.11 -m venv .venv
@@ -30,7 +35,7 @@ python -m pip install -r requirements-dev.txt
 uvicorn api.main:app --reload
 ```
 
-Во втором терминале:
+Терминал 2 — сайт:
 
 ```powershell
 python -m pip install -r frontend/requirements.txt
@@ -38,7 +43,15 @@ $env:API_BASE_URL = "http://localhost:8000"
 streamlit run frontend/app.py
 ```
 
-### API
+</details>
+
+### Что умеет
+
+- Проверять ссылки и файлы на признаки фишинга — без перехода по вредоносным сайтам.
+- Показывать вердикт (`phishing`, `suspicious`, `clean`) и понятные причины.
+- Хранить историю проверок.
+
+### API (для разработчиков)
 
 - `POST /api/v1/scan/url` — JSON `{"url":"https://example.com"}`; URL не открывается и не загружается по сети.
 - `POST /api/v1/scan/file` — multipart upload.
@@ -50,29 +63,13 @@ streamlit run frontend/app.py
 
 Максимальный размер файла по умолчанию — 10 MiB (`MAX_UPLOAD_BYTES`). История хранится отдельно в `storage/scans.sqlite3`; база знаний проекта остается в `kb/`.
 
-## Датасет и ML
+## Модель
 
-Добавлен воспроизводимый загрузчик открытого **PhiUSIIL Phishing URL (Website)** из UCI Machine Learning Repository (235 795 размеченных URL в исходной версии, CC BY 4.0). Сырые URL используются для пересчёта признаков, которые приложение умеет вычислять локально. Готовые признаки из HTML/страниц UCI намеренно не используются: приложение не загружает проверяемые сайты.
+Для проверки ссылок используется собственная классическая модель `url-v2-classical-1.0` — без нейросетей и без обращения к проверяемому сайту. Она обучена на открытом датасете PhiUSIIL (UCI Machine Learning Repository, CC BY 4.0) и определяет подозрительные признаки адреса. Модель уже включена в проект, поэтому пользователю не нужно ничего скачивать или обучать.
 
-Основной ML-сигнал — классическая модель `url-v2-classical-1.0` (char TF-IDF по path/query с весом `0.10` + логистическая регрессия и градиентный бустинг по структурным признакам). Она обучается на подготовленных доменно-сгруппированных сплитах (`GroupKFold`) плюс OOD hard negatives:
+Решение всегда принимают правила анализа: ML может только поднять вердикт до `suspicious`, но не может самостоятельно объявить `phishing` или отменить срабатывание правила. Версию модели можно увидеть в веб-интерфейсе и по адресу http://localhost:8000/health.
 
-```powershell
-python -m pip install -r requirements-dev.txt
-python -m scripts.train_url_v2
-```
-
-Старый 8-признаковый путь сохраняется как fallback:
-
-```powershell
-python -m scripts.download_phiusiil
-python -m scripts.train_real_model data/processed/phiusiil_url_features.csv --max-fpr 0.01
-```
-
-Загрузчик сохраняет CSV и provenance-файл с лицензией, цитированием, количеством классов и SHA-256. Оригинальный датасет не включён в git-архив: он загружается из UCI по команде. Метки нормализуются в проектный формат: `0` — легитимный URL, `1` — фишинговый URL. Обучение использует разбиение по регистрируемому домену (домены не пересекаются между train/validation/test); для выбора кандидата `train+val` объединяются и переразбиваются `GroupKFold`, порог подбирается только на out-of-fold предсказаниях, а test и unseen-domain probe остаются отложенными отчётами.
-
-Обученный артефакт `ml/models/url_v2_model.pkl` и `kb/top_domains.txt` **включены в репозиторий**: после `git pull` и `docker compose up --build -d` API сразу подхватывает v2. Переобучение нужно только при желании изменить модель/порог; команды выше воспроизводят его с нуля. При отсутствии v2 используется `url_model_real.pkl`, а если нет и его — приложение работает на детерминированных правилах без ошибки. ML может повысить чистый URL до «подозрительного», но не может самостоятельно объявить объект фишингом или снять срабатывание правила. Статус модели виден в боковой панели интерфейса и `/health`.
-
-Подробности, происхождение данных и ограничения: [docs/dataset-and-model.md](docs/dataset-and-model.md). Архитектура: [docs/architecture.md](docs/architecture.md). Меры безопасности Docker: [docs/security.md](docs/security.md). Локальные артефакты и env-переменные: [docs/dev-setup.md](docs/dev-setup.md). Статус тестирования: [docs/test-report.md](docs/test-report.md).
+Подробности о данных и метриках — в [docs/dataset-and-model.md](docs/dataset-and-model.md), статус тестирования — в [docs/test-report.md](docs/test-report.md).
 
 ---
 
@@ -359,34 +356,13 @@ python3 cli.py metrics --manifest corpus.jsonl.
 - ТЗ разрешает это до демонстрации: один «фронт» на CLI cli.py, другой на
   backend/:8000.
 
-## LLM-трек (llm/, опциональный слой над конвейером)
+## Дополнительно: LLM-объяснения
 
-Модель Qwen 3.5-4B для классификации URL **полностью удалена** из проекта: нет ни сервиса, ни образа, ни весов, ни роутов, ни UI-полей; вердикт по URL формируют правила и классическая модель `url-v2-classical-1.0`. LLM ниже — только опциональный «слой объяснений» на базе **Qwen2.5-3B-Instruct** через Ollama; на verdict он не влияет, а при недоступности сервиса работает статический фолбэк.
+Проект работает и без LLM: пояснения формируются из статического справочника кодов.
 
-Конфигурация через env: LLM_BASE_URL (по умолчанию Ollama
-http://localhost:11434/v1 — какой угодно OpenAI-совместимый сервер), LLM_MODEL
-(по умолчанию qwen2.5:3b-instruct), LLM_API_KEY, LLM_TIMEOUT. Любой сбой сети —
-не крах, а фолбэк: пояснение собирается статикой из docs/reason-codes.yaml.
+По желанию можно подключить локальный OpenAI-совместимый сервер (например, Ollama) и модель `qwen2.5:3b-instruct`, чтобы получать более подробные тексты. На вердикт она не влияет: решение принимают правила и классическая модель.
 
-  generate_rules — ТЕКСТОВОЕ описание угрозы → JSON-правила с валидацией кодов
-  (condition мапится только на реальные reason-коды из reason-codes.yaml),
-  merge по id в rules/llm_rules.json. Этот файл backend.url_rules грузит ВМЕСТЕ
-  с rules.json — LLM-правила летят прямо в /check без перенастроек.
-      python3 -m llm.generate_rules описание-кампании.md
-
-  explain — вердикт + reason-коды → человеческое пояснение (cli: analyze --explain).
-  Оффлайн-режим (никогда не нужен сети): env LLM_OFFLINE=1.
-
-  finetune/ — дообучение пояснителя на своей машине (GPU):
-      pip install torch transformers peft trl accelerate
-      python3 -m llm.finetune.export_dataset explain   # kb/phishing.db → datasets/explain.jsonl
-      python3 -m llm.finetune.train_lora --base Qwen/Qwen2.5-3B-Instruct
-  Результат — LoRA-адаптер в llm/finetune/out_lora (vLLM/ollama можно подключить
-  как модель и к generate_rules и к explain через LLM_BASE_URL/LLM_MODEL).
-  Экспорт обучающих примеров для генерации правил не включён: для него нет
-  независимой проверенной целевой разметки; правила генерируются отдельным
-  валидируемым workflow `llm.generate_rules`, а не из автоматически созданных
-  псевдоответов.
+Настройки задаются переменными окружения `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_TIMEOUT`. Для работы без сети установите `LLM_OFFLINE=1`. При недоступности LLM сервис не падает — используется статический фолбэк.
 
 ## Лицензии
 Список сокращателей — PeterDaveHello/url-shorteners, CC-BY-SA-4.0 (аттрибуция
